@@ -36,7 +36,7 @@ export default function EmployeePicker({ value, onChange, options = [], placehol
         if (e.key === 'Enter' && open) { e.preventDefault(); if (matching[active]) choose(matching[active]); }
       }} />
     {open && createPortal(<div role="listbox" id={`${inputId}-list`} className="employee-search-results is-floating" style={{ position: 'fixed', visibility: position ? 'visible' : 'hidden', ...position }} onMouseDown={e => e.preventDefault()}>
-      {matching.length ? matching.map((option, index) => <button type="button" role="option" id={`${inputId}-${index}`} key={option.value} aria-selected={option.value === value} className={index === active ? 'is-active' : ''} onMouseDown={e => e.preventDefault()} onClick={() => choose(option)}>{option.label}</button>) : <p>No matches</p>}
+      {matching.length ? matching.map((option, index) => <button type="button" role="option" id={`${inputId}-${index}`} key={option.value} aria-selected={option.value === value} className={index === active ? 'is-active' : ''} onMouseDown={e => e.preventDefault()} onClick={() => choose(option)}>{option.render || option.label}</button>) : <p>No matches</p>}
     </div>, target)}
     {required && !value && <input className="themed-select-validity" tabIndex={-1} aria-hidden="true" required value="" onChange={() => {}} onInvalid={e => { e.preventDefault(); document.getElementById(inputId)?.focus(); }} />}
   </div>;

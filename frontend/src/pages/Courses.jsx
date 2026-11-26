@@ -30,6 +30,9 @@ import CustomFilterDropdown from '../components/CustomFilterDropdown';
 import CourseRows from '../components/courses/CourseRows';
 import CourseTile from '../components/courses/CourseTile';
 import { SECTIONS, SectionHero } from '../components/courses/CourseSection';
+import { useSuggestedRate } from '../utils/useSuggestedRate';
+import RateSuggestion from '../components/RateSuggestion';
+import EmployeeChoice from '../components/EmployeeChoice';
 const Courses = () => {
   const {
     user
@@ -144,6 +147,9 @@ const Courses = () => {
   const [newInstructorId,setNewInstructorId]=useState(''),[newInstructorRate,setNewInstructorRate]=useState('');
   const [selectedInstructorId, setSelectedInstructorId] = useState('');
   const [hourlyRate, setHourlyRate] = useState('');
+  // The employee's usual rate for this course fills the rate box as a suggestion (admins and the main mod).
+  const newRateSuggestion = useSuggestedRate({ enabled: payrollAccess && isAddModalOpen, instructorId: newInstructorId, umbrellaId: nextFrom ? nextFrom.parentCourseId : parentId, value: newInstructorRate, setValue: setNewInstructorRate });
+  const assignRateSuggestion = useSuggestedRate({ enabled: payrollAccess && isAssignModalOpen, instructorId: selectedInstructorId, cycleId: assignCourseId, value: hourlyRate, setValue: setHourlyRate });
 
   // Review State
 
@@ -871,7 +877,7 @@ const Courses = () => {
 
               <CycleScheduleFields value={schedule} onChange={setSchedule} />
               {nextFrom && <fieldset className="next-level-students"><legend>Students carried over · {nextFrom.chosen.length} of {nextFrom.students.length}</legend><small className="muted">They join unpaid at the standard fee; record their payments on the new cycle.</small>{nextFrom.students.length ? nextFrom.students.map(st => <label key={st.id} className="policy-check"><input type="checkbox" checked={nextFrom.chosen.includes(st.id)} onChange={e => setNextFrom(n => ({ ...n, chosen: e.target.checked ? [...n.chosen, st.id] : n.chosen.filter(x => x !== st.id) }))} /><span dir="auto">{st.name}</span></label>) : <small className="muted">No students in the previous level.</small>}</fieldset>}
-              {payrollAccess && <><label>Employee (optional)<CustomFilterDropdown searchable value={newInstructorId} onChange={setNewInstructorId} placeholder="Search employees by name or ID…" options={instructorsList.map(i=>({value:i.id,label:`${i.name}${i.employeeId?' · '+i.employeeId:''}`}))}/></label>{newInstructorId&&<label>Hourly rate (EGP) *<input className="input-field" type="number" min="0" step="0.01" required value={newInstructorRate} onChange={e=>setNewInstructorRate(e.target.value)}/></label>}</>}
+              {payrollAccess && <><div className="employee-choice-field"><span className="input-label">Employee (optional)</span><EmployeeChoice employees={instructorsList} courseId={nextFrom ? nextFrom.parentCourseId : parentId} courseName={nextFrom ? nextFrom.umbrellaName : parentCourse?.name} value={newInstructorId} onChange={setNewInstructorId}/></div>{newInstructorId&&<label>Hourly rate (EGP) *<input className="input-field" type="number" min="0" step="0.01" required value={newInstructorRate} onChange={e=>setNewInstructorRate(e.target.value)}/><RateSuggestion suggestion={newRateSuggestion} value={newInstructorRate} onUse={setNewInstructorRate}/></label>}</>}
 <div className="flex gap-4">
 
                 <div className="flex-1">
@@ -942,10 +948,10 @@ const Courses = () => {
 
                 <label className="input-label appearance-text-emerald-900">Select Employee</label>
 
-                <CustomFilterDropdown searchable value={selectedInstructorId} onChange={setSelectedInstructorId} required placeholder="Search employees by name or ID…" options={instructorsList.filter(inst => {
+                {(() => {
                   const targetCourse = courses.find(c => c.id === assignCourseId);
-                  return !(targetCourse?.instructors?.map(ci => ci.instructorId) || []).includes(inst.id);
-                }).map(inst => ({value:inst.id,label:inst.name}))} />
+                  return <EmployeeChoice employees={instructorsList} courseId={targetCourse?.parentCourseId || parentId} courseName={targetCourse?.parentCourse?.name || parentCourse?.name} value={selectedInstructorId} onChange={setSelectedInstructorId} required exclude={targetCourse?.instructors?.map(ci => ci.instructorId) || []} />;
+                })()}
 
               </div>
 
@@ -954,6 +960,7 @@ const Courses = () => {
                   <label className="input-label appearance-text-emerald-900">Hourly Rate (EGP)</label>
 
                   <input type="number" step="0.01" className="input-field appearance-border-gray-200 appearance-focus-border-emerald-500" value={hourlyRate} onChange={e => setHourlyRate(e.target.value)} required placeholder="e.g. 150" />
+                  <RateSuggestion suggestion={assignRateSuggestion} value={hourlyRate} onUse={setHourlyRate} />
 
                 </div>}
 

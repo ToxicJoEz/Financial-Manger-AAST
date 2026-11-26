@@ -1,3 +1,4 @@
+import { rememberTeaching } from '../utils/teachingRates.js';
 import { numberValue } from '../utils/numbers.js';
 import prisma, { atomic } from '../db/prisma.js';
 import { logAction } from '../utils/logger.js';
@@ -141,6 +142,7 @@ export const approveAssignment = atomic(async (req, res) => {
             hourlyRate: numberValue(hourlyRate)
           }
         });
+        await rememberTeaching({ cycleId: pending.courseId, instructorId: pending.instructorId, hourlyRate: numberValue(hourlyRate) }, tx);
       }
 
       // 3. Mark related notifications as resolved

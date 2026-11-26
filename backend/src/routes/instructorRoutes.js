@@ -10,9 +10,11 @@ import {
   deleteInstructor,
   bulkArchiveInstructors,
   bulkDeleteInstructors,
-  bulkEmployeeDeletionPreview
+  bulkEmployeeDeletionPreview,
+  getEmployeeSalaryReport,
+  getSuggestedRate
 } from '../controllers/instructorController.js';
-import { protect, modOrAbove } from '../middlewares/authMiddleware.js';
+import { protect, modOrAbove, payrollManager } from '../middlewares/authMiddleware.js';
 
 const router = express.Router();
 
@@ -24,6 +26,10 @@ router.post('/bulk-archive', modOrAbove, bulkArchiveInstructors);
 router.post('/bulk-delete', modOrAbove, bulkDeleteInstructors);
 router.get('/directory', modOrAbove, getEmployeeDirectory);
 router.get('/:id/details', modOrAbove, getEmployeeDetails);
+// One employee's salary report (paid, processing, owed): admins and the main mod.
+router.get('/:id/salary-report', payrollManager, getEmployeeSalaryReport);
+// The employee's usual rate for a cycle's course, suggested in the rate box: admins and the main mod.
+router.get('/:id/suggested-rate', payrollManager, getSuggestedRate);
 router.post(
   '/import/preview',
   modOrAbove,

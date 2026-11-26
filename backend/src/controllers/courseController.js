@@ -1,3 +1,4 @@
+import { rememberTeaching } from '../utils/teachingRates.js';
 import { cycleLocks } from '../utils/cycleLock.js';
 import { assertMoneyUnlocked } from '../utils/moneyLock.js';
 import { randomUUID } from 'node:crypto';
@@ -376,6 +377,7 @@ export const createCourse = atomic(async (req, res, next) => {
       await prisma.courseInstructor.create({
         data: { courseId: cycle.id, instructorId: employee.id, hourlyRate: rate }
       });
+      await rememberTeaching({ cycleId: cycle.id, instructorId: employee.id, hourlyRate: rate });
     }
     // Carried-over students start unpaid at the standard fee; payments are recorded on the cycle afterwards.
     for (const studentId of carried)
@@ -602,6 +604,7 @@ export const assignInstructor = atomic(async (req, res) => {
         },
         include: { instructor: true }
       });
+      await rememberTeaching({ cycleId: id, instructorId, hourlyRate: updated.hourlyRate });
       await logAction(
         'ASSIGN_INSTRUCTOR',
         `Assigned instructor ${instructor.name} to course ${course.name} at ${numberValue(hourlyRate)} EGP/hr`,
@@ -1319,6 +1322,7 @@ export const replaceInstructor = atomic(async (req, res, next) => {
         data: { courseId: id, instructorId: replacement.id, hourlyRate: rate },
         include: { instructor: true }
       });
+      await rememberTeaching({ cycleId: id, instructorId: replacement.id, hourlyRate: rate });
       await logAction(
         'REPLACE_INSTRUCTOR',
         `Replaced ${old.instructor.name} with ${replacement.name} in ${course.name}. Retained completed payroll records.`,

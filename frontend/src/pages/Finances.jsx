@@ -160,7 +160,10 @@ export default function Finances() {
       const element = document.createElement('div');
 
       // Filter and map instructors
-      const rowsHtml = reportInstructors.filter(inst => (inst.totalPaid || 0) > 0).map((inst, idx) => `
+      const reportRows = reportInstructors.filter(inst => (inst.totalPaid || 0) > 0);
+      // The grand total at the end of the report (summed in piasters, so no rounding drift).
+      const reportTotal = reportRows.reduce((sum, inst) => sum + Math.round((inst.totalPaid || 0) * 100), 0) / 100;
+      const rowsHtml = reportRows.map((inst, idx) => `
         <tr class="${idx % 2 === 0 ? 'payroll-report-row-even' : 'payroll-report-row-odd'}">
           <td class="payroll-report-cell-1">${idx + 1}</td>
           <td class="payroll-report-cell-2">${escapeHTML(inst.name)}</td>
@@ -190,6 +193,12 @@ export default function Finances() {
           <tbody>
             ${rowsHtml}
           </tbody>
+          <tfoot>
+            <tr class="payroll-report-total">
+              <td colspan="3" class="payroll-report-total-label">الإجمالي (${reportRows.length})</td>
+              <td class="payroll-report-total-amount">${reportTotal.toLocaleString()} جنيهاً</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     `;
@@ -208,7 +217,9 @@ export default function Finances() {
           unit: 'in',
           format: 'letter',
           orientation: 'portrait'
-        }
+        },
+        // Never cut a row, the table header or the total across two pages.
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'thead', 'tfoot'] }
       };
       const blob = await html2pdf().set(opt).from(element).outputPdf('blob');
       const url = URL.createObjectURL(blob), link = document.createElement('a');

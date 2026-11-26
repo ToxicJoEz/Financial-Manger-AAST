@@ -17,6 +17,10 @@ export async function createSalaryWordReport(instructors, month) {
   const border = { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' };
   const rows = [new TableRow({ tableHeader: true, children: ['م', 'الأسم', 'الرقم الوظيفي', 'المبلغ بالجنيه المصري'].map((text, i) => cell(text, widths[i], true)) }),
     ...instructors.filter(row => row.totalPaid > 0).map((row, index) => new TableRow({ cantSplit: true, children: [index + 1, row.name, row.employeeId || '-', row.totalPaid.toLocaleString() + ' جنيهاً'].map((text, i) => cell(text, widths[i], false, index % 2 === 1)) }))];
+  // The grand total at the end (summed in piasters, so no rounding drift).
+  const paidRows = instructors.filter(row => row.totalPaid > 0);
+  const total = paidRows.reduce((sum, row) => sum + Math.round(row.totalPaid * 100), 0) / 100;
+  rows.push(new TableRow({ cantSplit: true, children: ['', `الإجمالي (${paidRows.length})`, '', total.toLocaleString() + ' جنيهاً'].map((text, i) => cell(text, widths[i], true)) }));
   const document = new Document({ styles: { default: { document: { run: { font: 'Arial', size: 21 } } } }, sections: [{
     properties: { page: { size: { width: pageWidth, height: 15840 }, margin: { top: margin, bottom: margin, left: margin, right: margin } } },
     children: [new Paragraph({ heading: HeadingLevel.TITLE, bidirectional: true, alignment: AlignmentType.CENTER, spacing: { after: 300 }, children: [new TextRun({ text: salaryReportTitle(month), bold: true, color: '000000', size: 32, font: 'Arial', rightToLeft: true })] }),

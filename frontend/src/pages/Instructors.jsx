@@ -10,17 +10,20 @@ import BulkDeleteDialog from '../components/BulkDeleteDialog';
 import { useState, useEffect, useContext } from 'react';
 import { Navigate } from 'react-router-dom';
 import axios from 'axios';
-import { Plus, Edit2, Trash2, Search, UserCheck, Briefcase, Phone, FileSpreadsheet, LayoutGrid, List, BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, UserCheck, Briefcase, Phone, Mail, FileSpreadsheet, LayoutGrid, List, BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { BRANCHES } from '../Constants';
 import CustomFilterDropdown from '../components/CustomFilterDropdown';
 import { getBranchColor } from '../utils/branchColors';
 import { PageHeading, initials } from '../components/WorkspaceUI';
 import { AuthContext } from '../context/AuthContext';
+import { canSeePayroll } from '../utils/access';
+import TeachesEditor from '../components/TeachesEditor';
 const Instructors = () => {
   const {
     user
   } = useContext(AuthContext);
+  const payrollAccess = canSeePayroll(user);
   const [instructors, setInstructors] = useState([]);
   const [importOpen,setImportOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -40,6 +43,7 @@ const Instructors = () => {
   const [branches, setBranches] = useState([]); // Multiple branches for instructor? Yes
   const [employeeId, setEmployeeId] = useState('');
   const [mobile, setMobile] = useState('');
+  const [email, setEmail] = useState(''), [teaches, setTeaches] = useState([]);
 
   // Edit/Delete state
   const [editingInst, setEditingInst] = useState(null);
@@ -67,7 +71,9 @@ const Instructors = () => {
         name,
         branches: branches.join(','),
         employeeId,
-        mobile
+        mobile,
+        email,
+        teaches
       });
       toast.success("Employee registered successfully");
       setIsAddModalOpen(false);
@@ -84,7 +90,9 @@ const Instructors = () => {
         name: editingInst.name,
         branches: editingInst.branchesArray.join(','),
         employeeId: editingInst.employeeId,
-        mobile: editingInst.mobile
+        mobile: editingInst.mobile,
+        email: editingInst.email || '',
+        ...(editingInst.teaches ? { teaches: editingInst.teaches } : {})
       });
       toast.success("Employee updated");
       setEditingInst(null);
@@ -108,6 +116,13 @@ const Instructors = () => {
     setBranches([]);
     setEmployeeId('');
     setMobile('');
+    setEmail('');
+    setTeaches([]);
+  };
+  // Editing loads the employee's email and taught courses (with rates for admins and the main mod).
+  const openEdit = inst => {
+    setEditingInst({ ...inst, branchesArray: inst.branches.split(',').map(b => b.trim()), teaches: null });
+    axios.get(`/employees/${inst.id}/details`).then(({ data }) => setEditingInst(cur => cur?.id === inst.id ? { ...cur, email: data.email || '', teaches: (data.teaches || []).map(t => ({ courseId: t.courseId, hourlyRate: t.hourlyRate ?? '', course: t.course })) } : cur)).catch(() => toast.error('The employee\u2019s courses could not be loaded.'));
   };
   const handleAddBranchToggle = branch => {
     if (branches.includes(branch)) {
@@ -154,7 +169,7 @@ const Instructors = () => {
     fetchInstructors();
   };
   const branchBadges=inst=><div className="directory-branches">{(inst.branches||'').split(',').filter(Boolean).map(b=><span className="branch-label" key={b}><i style={{background:getBranchColor(b.trim())}}/>{b.trim()}</span>)}</div>;
-  const actions=inst=><div className="directory-actions"><button className="icon-button" aria-label={'Edit '+inst.name} onClick={()=>setEditingInst({...inst,branchesArray:inst.branches.split(',').map(b=>b.trim())})}><Edit2 size={15}/></button><ArchiveControls entity="employees" record={inst} onSaved={fetchInstructors}/></div>;
+  const actions=inst=><div className="directory-actions"><button className="icon-button" aria-label={'Edit '+inst.name} onClick={()=>openEdit(inst)}><Edit2 size={15}/></button><ArchiveControls entity="employees" record={inst} onSaved={fetchInstructors}/></div>;
   if(user?.role==='user')return <Navigate to="/courses" replace/>;
   return <div className="instructor-directory">
       <PageHeading eyebrow="EMPLOYEE DIRECTORY" title="Employees" description="Your academy team, across roles and branches.">
@@ -186,12 +201,12 @@ const Instructors = () => {
         </div>
       )}
       {loading?<div className="loading-state" role="status"><span className="loading-spinner"/>Loading employees…</div>:loadError?<div className="empty-state"><p role="alert">{loadError}</p><button className="btn-secondary" onClick={fetchInstructors}>Try again</button></div>:<MotionRegion transitionKey={view+':'+page+':'+status+':'+branchKey+':'+searchTerm}>
-      {view==='grid'?<div className="people-grid">{filtered.map(inst=><article className="person-card employee-directory-card" key={inst.id}><div className="person-top flex items-center justify-between"><input type="checkbox" className="mr-2" aria-label={`Select ${inst.name}`} checked={selectedInstIds.includes(inst.id)} onChange={() => toggleSelectInst(inst.id)} /><span className="person-avatar">{initials(inst.name)}</span>{actions(inst)}</div><button className="employee-name-button" aria-label={'View '+inst.name+' details'} onClick={()=>setProfileId(inst.id)}><h2 dir="auto">{inst.name}</h2><ChevronRight size={17}/></button><p className="person-id">{inst.employeeId?'Employee '+inst.employeeId:'Employee ID not recorded'}</p>{branchBadges(inst)}<div className="person-contact"><Phone size={13}/>{inst.mobile?<span>{inst.mobile}</span>:'Contact number not added'}</div><button className="employee-assignment-summary" onClick={()=>setProfileId(inst.id)} aria-label={'View cycles for '+inst.name}><span><BookOpen size={14}/><b>{inst.activeCount}</b> ongoing</span><span><b>{inst.completedCount}</b> completed</span><ChevronRight size={15}/></button></article>)}</div>:<div className="employee-list"><div className="employee-list-head" aria-hidden="true"><span className="w-10"><input type="checkbox" aria-label="Select all" checked={selectedInstIds.length === filtered.length && filtered.length > 0} onChange={toggleSelectAll} /></span><span>Employee</span><span>Branches</span><span>Course activity</span><span>Contact</span><span/></div>{filtered.map(inst=><article className="employee-list-row" key={inst.id}>
+      {view==='grid'?<div className="people-grid">{filtered.map(inst=><article className="person-card employee-directory-card" key={inst.id}><div className="person-top flex items-center justify-between"><input type="checkbox" className="mr-2" aria-label={`Select ${inst.name}`} checked={selectedInstIds.includes(inst.id)} onChange={() => toggleSelectInst(inst.id)} /><span className="person-avatar">{initials(inst.name)}</span>{actions(inst)}</div><button className="employee-name-button" aria-label={'View '+inst.name+' details'} onClick={()=>setProfileId(inst.id)}><h2 dir="auto">{inst.name}</h2><ChevronRight size={17}/></button><p className="person-id">{inst.employeeId?'Employee '+inst.employeeId:'Employee ID not recorded'}</p>{branchBadges(inst)}<div className="person-contact"><Phone size={13}/>{inst.mobile?<span>{inst.mobile}</span>:'Contact number not added'}</div>{inst.email&&<div className="person-contact employee-email"><Mail size={13}/><span>{inst.email}</span></div>}<button className="employee-assignment-summary" onClick={()=>setProfileId(inst.id)} aria-label={'View cycles for '+inst.name}><span><BookOpen size={14}/><b>{inst.activeCount}</b> ongoing</span><span><b>{inst.completedCount}</b> completed</span><ChevronRight size={15}/></button></article>)}</div>:<div className="employee-list"><div className="employee-list-head" aria-hidden="true"><span className="w-10"><input type="checkbox" aria-label="Select all" checked={selectedInstIds.length === filtered.length && filtered.length > 0} onChange={toggleSelectAll} /></span><span>Employee</span><span>Branches</span><span>Course activity</span><span>Contact</span><span/></div>{filtered.map(inst=><article className="employee-list-row" key={inst.id}>
         <span className="checkbox-cell flex items-center justify-center"><input type="checkbox" aria-label={`Select ${inst.name}`} checked={selectedInstIds.includes(inst.id)} onChange={() => toggleSelectInst(inst.id)} /></span>
        <button className="employee-list-person" aria-label={'View '+inst.name+' details'} onClick={()=>setProfileId(inst.id)}><span className="employee-list-avatar">{initials(inst.name)}</span><span><strong dir="auto">{inst.name}</strong><small>{inst.employeeId?'ID · '+inst.employeeId:'No employee ID'}</small></span></button>
        <div className="employee-list-branches">{branchBadges(inst)}</div>
        <button className="employee-list-activity" onClick={()=>setProfileId(inst.id)} aria-label={'View cycles for '+inst.name}><span className={'employee-availability '+(inst.activeCount?'is-teaching':'is-free')}><i/>{inst.activeCount?`${inst.activeCount} ongoing`:'Free'}</span><small>{inst.completedCount} completed cycles</small></button>
-       <div className="employee-list-contact">{inst.mobile?<span><Phone size={13}/>{inst.mobile}</span>:<span>Not recorded</span>}</div>
+       <div className="employee-list-contact">{inst.mobile||inst.email?<>{inst.mobile&&<span><Phone size={13}/>{inst.mobile}</span>}{inst.email&&<span className="employee-email"><Mail size={13}/>{inst.email}</span>}</>:<span>Not recorded</span>}</div>
        <div className="employee-list-actions">{actions(inst)}<button className="icon-button employee-open-profile" aria-label={'Open '+inst.name+' profile'} onClick={()=>setProfileId(inst.id)}><ChevronRight size={18}/></button></div>
       </article>)}</div>}
 
@@ -219,6 +234,10 @@ const Instructors = () => {
                   <input type="text" className="input-field appearance-border-blue-100 appearance-focus-border-blue-400" value={mobile} inputMode="tel" onChange={e => setMobile(cleanPhone(e.target.value))} placeholder="01xxxxxxxxx" />
                 </div>
                 <div>
+                  <label className="input-label appearance-text-blue-800">Email</label>
+                  <input type="email" className="input-field appearance-border-blue-100 appearance-focus-border-blue-400" value={email} maxLength={160} onChange={e => setEmail(e.target.value)} placeholder="name@example.com" />
+                </div>
+                <div>
                   <label className="input-label appearance-text-blue-800 appearance-mb-1 block">Campus Branches</label>
                   <div className="flex flex-wrap gap-2">
                     {BRANCHES.map(b => <button key={b} type="button" onClick={() => handleAddBranchToggle(b)} className={`appearance-px-3 appearance-py-1-5 appearance-rounded-lg appearance-text-sm appearance-font-bold appearance-border appearance-transition-colors ${branches.includes(b) ? "appearance-bg-blue-600 appearance-text-white appearance-border-blue-600" : "appearance-bg-gray-50 appearance-text-gray-500 appearance-border-gray-200 appearance-hover-bg-gray-100"}`}>
@@ -226,6 +245,10 @@ const Instructors = () => {
                       </button>)}
                   </div>
                 </div>
+              </div>
+              <div>
+                <label className="input-label appearance-text-blue-800">{payrollAccess ? 'Courses they teach and their rates' : 'Courses they teach'}</label>
+                <TeachesEditor value={teaches} onChange={setTeaches} showRates={payrollAccess} />
               </div>
               <div className="flex justify-end gap-3 appearance-mt-4">
                 <button type="button" onClick={() => setIsAddModalOpen(false)} className="btn-secondary">Cancel</button>
@@ -266,6 +289,10 @@ const Instructors = () => {
                 })} placeholder="01xxxxxxxxx" />
                 </div>
                 <div>
+                  <label className="input-label appearance-text-blue-800">Email</label>
+                  <input type="email" className="input-field appearance-border-blue-100 appearance-focus-border-blue-400" value={editingInst.email || ''} maxLength={160} onChange={e => setEditingInst({ ...editingInst, email: e.target.value })} placeholder="name@example.com" />
+                </div>
+                <div>
                   <label className="input-label appearance-text-blue-800 appearance-mb-1 block">Campus Branches</label>
                   <div className="flex flex-wrap gap-2">
                     {BRANCHES.map(b => <button key={b} type="button" onClick={() => handleEditBranchToggle(b)} className={`appearance-px-3 appearance-py-1-5 appearance-rounded-lg appearance-text-sm appearance-font-bold appearance-border appearance-transition-colors ${(editingInst.branchesArray || []).includes(b) ? "appearance-bg-blue-600 appearance-text-white appearance-border-blue-600" : "appearance-bg-gray-50 appearance-text-gray-500 appearance-border-gray-200 appearance-hover-bg-gray-100"}`}>
@@ -273,6 +300,10 @@ const Instructors = () => {
                       </button>)}
                   </div>
                 </div>
+              </div>
+              <div>
+                <label className="input-label appearance-text-blue-800">{payrollAccess ? 'Courses they teach and their rates' : 'Courses they teach'}</label>
+                {editingInst.teaches ? <TeachesEditor value={editingInst.teaches} onChange={list => setEditingInst(cur => ({ ...cur, teaches: list }))} showRates={payrollAccess} /> : <p className="muted">Loading courses…</p>}
               </div>
               <div className="flex justify-end gap-3 appearance-mt-4">
                 <button type="button" onClick={() => setEditingInst(null)} className="btn-secondary">Cancel</button>

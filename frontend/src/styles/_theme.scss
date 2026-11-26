@@ -44,6 +44,10 @@ body {
 }
 // PDF exports are drawn letter by letter: any letter spacing breaks Arabic joining.
 .html2pdf__overlay, .html2pdf__container, .html2pdf__overlay * { letter-spacing: normal !important; }
+// The PDF renderer (html2canvas) finds where text sits on a line by measuring a tiny hidden 1×1 image next to sample
+// text in the page. Images are display:block here, which throws that off and draws all PDF text about 8px too low,
+// so that one measuring image stays inline.
+body > div[style*="visibility: hidden"] > img[src^="data:image/gif"] { display: inline !important; }
 button, input, select, textarea { font-family: inherit; }
 [dir='auto'], [dir='rtl'] { font-family: var(--font-sans); }
 

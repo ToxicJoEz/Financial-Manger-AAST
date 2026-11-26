@@ -1,3 +1,4 @@
+import { rememberTeaching } from '../utils/teachingRates.js';
 import { namedCycle, levelFor, assertUmbrellaBranch, levelLink } from '../utils/privateCourses.js';
 import { approvalFields, requestCycleApproval } from '../utils/cycleApproval.js';
 import { randomUUID } from 'node:crypto';
@@ -426,6 +427,7 @@ export const commitImport = atomic(
               hoursTaught: isFinished && cycle.totalHours > 0 ? cycle.totalHours : null
             }
           });
+        if (canSeePayroll(req.user)) await rememberTeaching({ cycleId: cycle.id, instructorId, hourlyRate: rate });
         else {
           const pending = await prisma.pendingAssignment.create({
             data: {

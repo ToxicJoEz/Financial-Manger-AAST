@@ -7,16 +7,65 @@ import { canSeePayroll, branchScopeOf } from '../utils/access.js';
 import prisma, { atomic, Prisma } from '../db/prisma.js';
 import { logAction } from '../utils/logger.js';
 
+// An employee's email: trimmed and lower-case, empty clears it.
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const bad = message => Object.assign(new Error(message), { status: 400 });
+function readEmail(value) {
+  if (value === undefined) return undefined;
+  const email = String(value ?? '').trim();
+  if (!email) return null;
+  if (email.length > 160 || !EMAIL.test(email)) throw bad('Enter a valid email address.');
+  return email.toLowerCase();
+}
+// The umbrella courses an employee teaches, each with their usual hourly rate (EGP, may be empty):
+// [{ courseId, hourlyRate }]. Undefined leaves the list as it is.
+function readTeaches(value) {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > 100) throw bad('Choose the courses this employee teaches.');
+  const seen = new Set();
+  return value.flatMap(item => {
+    const courseId = String(item?.courseId || '');
+    if (!courseId || seen.has(courseId)) return [];
+    seen.add(courseId);
+    const raw = item?.hourlyRate;
+    if (raw === undefined) return [{ courseId }];
+    if (raw === null || raw === '') return [{ courseId, hourlyRate: null }];
+    const rate = Number(raw);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 100000) throw bad('Enter a valid hourly rate for each course.');
+    return [{ courseId, hourlyRate: rate }];
+  });
+}
+// Saves the courses an employee teaches. Only admins and the main mod set rates; anyone else keeps the rates
+// already there (a newly added course starts with no rate).
+async function saveTeaches(instructorId, list, user) {
+  if (!list) return;
+  const payroll = canSeePayroll(user);
+  const found = await prisma.course.findMany({ where: { id: { in: list.map(t => t.courseId) } }, select: { id: true } });
+  if (found.length !== list.length) throw bad('One of the chosen courses no longer exists.');
+  await prisma.instructorCourseRate.deleteMany({ where: { instructorId, courseId: { notIn: list.map(t => t.courseId) } } });
+  for (const t of list) {
+    const rate = payroll && t.hourlyRate !== undefined ? { hourlyRate: t.hourlyRate } : {};
+    await prisma.instructorCourseRate.upsert({
+      where: { instructorId_courseId: { instructorId, courseId: t.courseId } },
+      create: { instructorId, courseId: t.courseId, ...rate },
+      update: rate
+    });
+  }
+}
+
 export const getInstructors = async (req, res) => {
   try {
     // Pickers only need names: skip the assignment history.
+    // Each comes with the courses they teach (ids only), so pickers can list the course's own teachers first.
     if (req.query.picker === '1')
       return res.json(
-        await prisma.instructor.findMany({
-          where: { archivedAt: null },
-          select: { id: true, name: true, employeeId: true, branches: true },
-          orderBy: [{ name: 'asc' }, { id: 'asc' }]
-        })
+        (
+          await prisma.instructor.findMany({
+            where: { archivedAt: null },
+            select: { id: true, name: true, employeeId: true, branches: true, teaches: { select: { courseId: true } } },
+            orderBy: [{ name: 'asc' }, { id: 'asc' }]
+          })
+        ).map(({ teaches, ...employee }) => ({ ...employee, courseIds: teaches.map(t => t.courseId) }))
       );
     const isJunior = !canSeePayroll(req.user);
     const instructors = await prisma.instructor.findMany({
@@ -63,6 +112,8 @@ export const createInstructor = atomic(async (req, res) => {
   try {
     let { name, branches, employeeId, mobile } = req.body;
     checkPhone(mobile);
+    const email = readEmail(req.body.email),
+      teaches = readTeaches(req.body.teaches);
 
     if (!name || !name.trim()) {
       return res.status(400).json({ error: 'Employee name is required.' });
@@ -85,13 +136,14 @@ export const createInstructor = atomic(async (req, res) => {
     )
       return res.status(400).json({ error: 'Enter a valid employee name and employee ID (maximum 80 characters).' });
     const inst = await prisma.instructor.create({
-      data: { name: cleanName, branches: employeeBranches(branches).join(','), employeeId: cleanId || null, mobile }
+      data: { name: cleanName, branches: employeeBranches(branches).join(','), employeeId: cleanId || null, mobile, email: email ?? null }
     });
+    await saveTeaches(inst.id, teaches, req.user);
 
     await logAction('CREATE_INSTRUCTOR', `Created instructor ${inst.name}`, req.user.username);
     res.status(201).json(inst);
   } catch (error) {
-    res.status(error.code === 'P2002' ? 409 : 400).json({
+    res.status(error.code === 'P2002' ? 409 : error.status || 400).json({
       error:
         error.code === 'P2002'
           ? 'This employee ID already exists. Edit that employee to add another branch.'
@@ -105,6 +157,8 @@ export const updateInstructor = atomic(async (req, res) => {
     const { id } = req.params;
     let { name, branches, employeeId, mobile } = req.body;
     checkPhone(mobile);
+    const email = readEmail(req.body.email),
+      teaches = readTeaches(req.body.teaches);
 
     const existing = await prisma.instructor.findUnique({ where: { id } });
     if (!existing) {
@@ -128,16 +182,18 @@ export const updateInstructor = atomic(async (req, res) => {
     if (branches !== undefined) updateData.branches = employeeBranches(branches).join(',');
     if (employeeId !== undefined) updateData.employeeId = employeeNumber(employeeId) || null;
     if (mobile !== undefined) updateData.mobile = mobile;
+    if (email !== undefined) updateData.email = email;
 
     const inst = await prisma.instructor.update({
       where: { id },
       data: updateData
     });
+    await saveTeaches(inst.id, teaches, req.user);
 
     await logAction('UPDATE_INSTRUCTOR', `Updated instructor ${inst.name}`, req.user.username);
     res.json(inst);
   } catch (error) {
-    res.status(error.code === 'P2002' ? 409 : 400).json({
+    res.status(error.code === 'P2002' ? 409 : error.status || 400).json({
       error:
         error.code === 'P2002'
           ? 'This employee ID already exists. Edit that employee to add another branch.'
@@ -177,7 +233,7 @@ export const deleteInstructor = atomic(async (req, res) => {
     await logAction('DELETE_INSTRUCTOR', `Deleted instructor ${instructor.name}`, req.user.username);
     res.json({ message: 'Employee deleted successfully' });
   } catch (error) {
-    res.status(error.code === 'P2002' ? 409 : 400).json({
+    res.status(error.code === 'P2002' ? 409 : error.status || 400).json({
       error:
         error.code === 'P2002'
           ? 'This employee ID already exists. Edit that employee to add another branch.'
@@ -205,12 +261,12 @@ export const getEmployeeDirectory = async (req, res) => {
     const scope = branchScopeOf(req.user);
     const inBranch = scope ? Prisma.sql`AND c.branch = ${scope}` : Prisma.empty;
     const directory = Prisma.sql`WITH directory AS (
-   SELECT i.id,i.name,i."employeeId",i.mobile,i.branches,i."archivedAt",
+   SELECT i.id,i.name,i."employeeId",i.mobile,i.email,i.branches,i."archivedAt",
     COUNT(c.id) FILTER (WHERE NOT c."isFinished" AND c."archivedAt" IS NULL AND p."archivedAt" IS NULL ${inBranch})::int AS "activeCount",
     COUNT(c.id) FILTER (WHERE c."isFinished" ${inBranch})::int AS "completedCount"
    FROM "Instructor" i LEFT JOIN "CourseInstructor" a ON a."instructorId"=i.id
    LEFT JOIN "Cycle" c ON c.id=a."courseId" LEFT JOIN "Course" p ON p.id=c."parentCourseId"
-   WHERE (${status === 'archived'} = (i."archivedAt" IS NOT NULL)) AND (${search}='' OR strpos(lower(i.name),lower(${search}))>0 OR strpos(lower(COALESCE(i."employeeId",'')),lower(${search}))>0 OR strpos(COALESCE(i.mobile,''),${search})>0)
+   WHERE (${status === 'archived'} = (i."archivedAt" IS NOT NULL)) AND (${search}='' OR strpos(lower(i.name),lower(${search}))>0 OR strpos(lower(COALESCE(i."employeeId",'')),lower(${search}))>0 OR strpos(COALESCE(i.mobile,''),${search})>0 OR strpos(COALESCE(i.email,''),lower(${search}))>0)
    AND (${branches.length === 0} OR string_to_array(i.branches,',') && string_to_array(${branches.join(',')},','))
    GROUP BY i.id
   )`;
@@ -248,8 +304,13 @@ export const getEmployeeDetails = async (req, res) => {
         name: true,
         employeeId: true,
         mobile: true,
+        email: true,
         branches: true,
         archivedAt: true,
+        teaches: {
+          orderBy: { course: { name: 'asc' } },
+          select: { courseId: true, hourlyRate: true, course: { select: { id: true, name: true, code: true, isPrivate: true, archivedAt: true } } }
+        },
         // Branch mods only see this employee's work in their own branch.
         courseAssignments: {
           where: branchScopeOf(req.user) ? { course: { branch: branchScopeOf(req.user) } } : {},
@@ -298,8 +359,11 @@ export const getEmployeeDetails = async (req, res) => {
         }
       };
     });
+    // Usual rates are payroll: only admins and the main mod see them.
+    const teaches = canSeePayroll(req.user) ? employee.teaches : employee.teaches.map(({ hourlyRate, ...t }) => t);
     res.json({
       ...employee,
+      teaches,
       courseAssignments,
       paidPayments: payments.map(({ amountMinor, ...row }) => ({ ...row, amount: Number(amountMinor) / 100 }))
     });
@@ -466,3 +530,70 @@ export const bulkDeleteInstructors = atomic(
   },
   { timeout: 60000 }
 );
+
+// Salary report for one employee (admins and the main mod): every earning with its cycle and where its payment
+// stands — PAID (with the actual payment date), PROCESSING (with the date the batch started) or OWED (no batch yet).
+// The screen picks the sections and the period; amounts stay exact (piasters converted once, here).
+export const getEmployeeSalaryReport = async (req, res, next) => {
+  try {
+    const employee = await prisma.instructor.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, name: true, employeeId: true, mobile: true, branches: true }
+    });
+    if (!employee) return res.status(404).json({ error: 'Employee not found.' });
+    const earnings = await prisma.payrollEarning.findMany({
+      where: { instructorId: employee.id, amountMinor: { gt: 0n } },
+      include: {
+        batch: { include: { run: true } },
+        course: { select: { name: true, branch: true, startDate: true, endDate: true, parentCourse: { select: { isPrivate: true } } } }
+      },
+      orderBy: { createdAt: 'asc' }
+    });
+    const monthName = (year, month) => new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const rows = earnings
+      .filter(e => !e.batch || e.batch.status !== 'CANCELLED')
+      .map(e => {
+        const status = !e.batch ? 'OWED' : e.batch.status === 'PAID' ? 'PAID' : 'PROCESSING';
+        return {
+          id: e.id,
+          status,
+          cycle: e.course?.name || e.cycleName,
+          type: (e.course?.parentCourse?.isPrivate ?? e.isPrivate) ? 'Private' : 'Group',
+          branch: e.course?.branch || e.branch,
+          startDate: e.course?.startDate || null,
+          endDate: e.course?.endDate || null,
+          hours: e.hours,
+          rate: Number(e.rate),
+          amountMinor: Number(e.amountMinor),
+          batch: e.batch?.run ? `Payment batch ${e.batch.run.number} · ${monthName(e.batch.run.year, e.batch.run.month)}` : null,
+          // The date the period filter and the "payment date" column use.
+          paidAt: status === 'PAID' ? e.batch.actualPaymentDate : null,
+          processingSince: status === 'PROCESSING' ? e.batch.initiatedDate : null,
+          earnedAt: e.course?.endDate || e.createdAt
+        };
+      });
+    res.json({ employee, rows, generatedAt: new Date() });
+  } catch (error) {
+    recordCause(error);
+    next(error);
+  }
+};
+
+// The rate to suggest when an employee is put on a cycle: their usual rate for that cycle's umbrella course, if set.
+// ?cycleId= for an existing cycle, ?umbrellaId= while a cycle is being created.
+export const getSuggestedRate = async (req, res) => {
+  try {
+    let umbrellaId = req.query.umbrellaId ? String(req.query.umbrellaId) : null;
+    if (!umbrellaId && req.query.cycleId)
+      umbrellaId = (await prisma.cycle.findUnique({ where: { id: String(req.query.cycleId) }, select: { parentCourseId: true } }))?.parentCourseId;
+    if (!umbrellaId) return res.json({ hourlyRate: null });
+    const row = await prisma.instructorCourseRate.findUnique({
+      where: { instructorId_courseId: { instructorId: req.params.id, courseId: umbrellaId } },
+      select: { hourlyRate: true, course: { select: { name: true } } }
+    });
+    res.json({ hourlyRate: row?.hourlyRate ?? null, course: row?.course?.name ?? null });
+  } catch (error) {
+    recordCause(error);
+    res.status(500).json({ error: 'The suggested rate could not be loaded.' });
+  }
+};

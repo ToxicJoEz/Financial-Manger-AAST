@@ -73,6 +73,7 @@ model Instructor {
   branches   String   // Stored as a comma-separated string (e.g., "MIAMI,FOUAD")
   employeeId String? @unique  // Employee ID
   mobile     String?  // Mobile Number
+  email      String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
   
@@ -81,6 +82,23 @@ model Instructor {
   payrollEarnings PayrollEarning[]
   courseAssignments  CourseInstructor[]
   pendingAssignments PendingAssignment[]
+  teaches            InstructorCourseRate[]
+}
+
+// The umbrella courses an employee teaches, with their usual hourly rate for each (piasters; empty when not set).
+// The rate is only a suggestion: it fills in the rate box when the employee is put on a cycle of that course.
+model InstructorCourseRate {
+  id           String     @id @default(uuid())
+  instructorId String
+  courseId     String
+  hourlyRate   Int?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  instructor   Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  course       Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([instructorId, courseId])
+  @@index([courseId])
 }
 
 // Umbrella: no branch, teaching defaults, enrollment, or financial state. Umbrellas sit in one of two fixed
@@ -98,6 +116,7 @@ model Course {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   cycles Cycle[]
+  teacherRates InstructorCourseRate[]
 }
 
 model Cycle {

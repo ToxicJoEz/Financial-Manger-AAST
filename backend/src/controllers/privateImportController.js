@@ -1,3 +1,4 @@
+import { rememberTeaching } from '../utils/teachingRates.js';
 import { createHmac, createHash } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import prisma, { atomic } from '../db/prisma.js';
@@ -519,6 +520,7 @@ export const commitPrivateImport = atomic(
             hoursTaught: isFinished ? Number(lead.hours) : null
           }
         });
+        await rememberTeaching({ cycleId: cycle.id, instructorId: employee.id, hourlyRate });
         if (isFinished) await savePayrollRecord(cycle.id);
         cycles.push({ id: cycle.id, name: cycle.name, parentCourseId: sub.id, students: enrolled.length });
       }

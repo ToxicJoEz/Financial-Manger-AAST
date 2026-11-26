@@ -1,0 +1,39 @@
+// Salary report options: three switch toggles (paid, processing, owed), a period picker and the running total.
+.salary-report-dialog { width: min(580px, 100%); display: flex; flex-direction: column; gap: 14px;
+  h3 { display: flex; align-items: center; gap: 8px; margin: 0; }
+  p { margin: 0; }
+}
+.salary-report-kinds { display: flex; flex-direction: column; gap: 8px; }
+.salary-toggle { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #e1e7f0; border-radius: 12px; background: #fff; cursor: pointer; transition: border-color .2s ease, background-color .2s ease, box-shadow .2s ease;
+  input { position: absolute; opacity: 0; pointer-events: none; }
+  &:hover { border-color: #c9d3e6; }
+  &:focus-within { box-shadow: 0 0 0 3px #c9d7fb; }
+  --tone: #4c65eb; --tone-soft: #eef2ff;
+  &.tone-paid { --tone: #16a34a; --tone-soft: #ecfbf2; }
+  &.tone-processing { --tone: #7c3aed; --tone-soft: #f4efff; }
+  &.tone-owed { --tone: #d97706; --tone-soft: #fff6e6; }
+  &.is-on { border-color: var(--tone); background: var(--tone-soft); }
+}
+// The switch itself: a pill with a sliding knob, in the section's colour when on.
+.salary-toggle-switch { position: relative; flex-shrink: 0; width: 40px; height: 22px; border-radius: 999px; background: #cfd7e6; transition: background-color .2s ease;
+  &::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #1d2c4840; transition: transform .2s cubic-bezier(.22, 1, .36, 1); }
+  .is-on & { background: var(--tone); &::after { transform: translateX(18px); } }
+}
+.salary-toggle-text { flex: 1; display: flex; flex-direction: column; gap: 2px; strong { color: #1d2c48; font-size: 14px; } small { color: #6b7b95; font-size: 12px; } }
+.salary-toggle-sum { display: flex; flex-direction: column; align-items: flex-end; color: #6b7b95; font-size: 12px; white-space: nowrap;
+  b { color: #1d2c48; font-size: 15px; font-variant-numeric: tabular-nums; }
+  small { font-size: 11px; }
+  .salary-toggle:not(.is-on) & { opacity: .55; }
+}
+.salary-report-period { display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  .input-field { width: auto; min-width: 150px; }
+}
+.salary-report-label { color: #4f6282; font-size: 13px; font-weight: 700; }
+.salary-report-range { display: inline-flex; align-items: center; gap: 8px; color: #6b7b95; }
+.salary-report-total { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 10px; background: #1d2c48; color: #c8d3ea;
+  b { color: #fff; font-size: 17px; font-variant-numeric: tabular-nums; }
+}
+.salary-report-period .period-modes { display: inline-flex; padding: 3px; border-radius: 10px; background: #f1f4f9; border: 1px solid #e1e7f0;
+  button { padding: 6px 14px; border: 0; border-radius: 8px; background: transparent; color: #5d6f8c; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+  button.active { background: #fff; color: #1d2c48; box-shadow: 0 1px 3px #1d2c4826; }
+}

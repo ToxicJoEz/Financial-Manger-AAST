@@ -131,6 +131,45 @@ try {
   assert.equal((await req(`/users/${named.user.id}/name`, 'PUT', { firstName: 'X' }, joe)).status, 403);
   names = ok(await req('/users/directory', 'GET', undefined, joe)).names;
   assert.equal(names['name-test'], 'Sara Kamal');
+  // Salary report: every earning of an employee with where its payment stands (admins and the main mod only).
+  const withPay = await prisma.payrollEarning.findFirst({ where: { amountMinor: { gt: 0n } }, select: { instructorId: true } });
+  const salary = ok(await req(`/employees/${withPay.instructorId}/salary-report`, 'GET', undefined, main));
+  assert(salary.employee.name && salary.rows.length > 0);
+  assert(salary.rows.every(r => ['PAID', 'PROCESSING', 'OWED'].includes(r.status) && r.cycle && ['Group', 'Private'].includes(r.type) && r.amountMinor > 0));
+  assert(salary.rows.filter(r => r.status === 'PAID').every(r => r.paidAt || r.paidAt === null));
+  assert.equal((await req(`/employees/${withPay.instructorId}/salary-report`, 'GET', undefined, fouad)).status, 403);
+  // Employees: email, the courses they teach and their usual rate, suggested when they are put on a cycle.
+  const [umbrellaA, umbrellaB] = await prisma.course.findMany({ where: { archivedAt: null }, take: 2, orderBy: { name: 'asc' } });
+  assert.equal((await req('/employees', 'POST', { name: 'Rate Teacher', email: 'not-an-email' }, main)).status, 400);
+  const teacher = ok(await req('/employees', 'POST', { name: 'Rate Teacher', branches: 'MIAMI,FOUAD', email: ' Rate@Example.com ', teaches: [{ courseId: umbrellaA.id, hourlyRate: '175.5' }, { courseId: umbrellaB.id, hourlyRate: '' }] }, main));
+  let teacherInfo = ok(await req(`/employees/${teacher.id}/details`, 'GET', undefined, main));
+  assert.equal(teacherInfo.email, 'rate@example.com');
+  assert.deepEqual(teacherInfo.teaches.map(t => [t.courseId, t.hourlyRate]).sort(), [[umbrellaA.id, 175.5], [umbrellaB.id, null]].sort());
+  const cycleA = await prisma.cycle.findFirst({ where: { parentCourseId: umbrellaA.id }, select: { id: true } });
+  if (cycleA) assert.equal(ok(await req(`/employees/${teacher.id}/suggested-rate?cycleId=${cycleA.id}`, 'GET', undefined, main)).hourlyRate, 175.5);
+  assert.equal(ok(await req(`/employees/${teacher.id}/suggested-rate?umbrellaId=${umbrellaA.id}`, 'GET', undefined, main)).hourlyRate, 175.5);
+  assert.equal(ok(await req(`/employees/${teacher.id}/suggested-rate?umbrellaId=${umbrellaB.id}`, 'GET', undefined, main)).hourlyRate, null);
+  assert.equal((await req(`/employees/${teacher.id}/suggested-rate?umbrellaId=${umbrellaA.id}`, 'GET', undefined, fouad)).status, 403);
+  // Branch mods see the courses but not the rates, and cannot change a rate (their edits keep it).
+  teacherInfo = ok(await req(`/employees/${teacher.id}/details`, 'GET', undefined, fouad));
+  assert(teacherInfo.teaches.length === 2 && teacherInfo.teaches.every(t => !('hourlyRate' in t)));
+  ok(await req(`/employees/${teacher.id}`, 'PUT', { teaches: [{ courseId: umbrellaA.id, hourlyRate: 1 }] }, fouad));
+  teacherInfo = ok(await req(`/employees/${teacher.id}/details`, 'GET', undefined, main));
+  assert.deepEqual(teacherInfo.teaches.map(t => [t.courseId, t.hourlyRate]), [[umbrellaA.id, 175.5]]);
+  ok(await req(`/employees/${teacher.id}`, 'PUT', { email: '', teaches: [{ courseId: umbrellaA.id, hourlyRate: 200 }] }, main));
+  teacherInfo = ok(await req(`/employees/${teacher.id}/details`, 'GET', undefined, main));
+  assert.equal(teacherInfo.email, null);
+  assert.equal(teacherInfo.teaches[0].hourlyRate, 200);
+  // Putting the employee on a cycle of a course not on their list adds it, with the rate used as their usual rate;
+  // a course already on the list keeps its rate.
+  const otherCycle = await prisma.cycle.findFirst({ where: { parentCourseId: { not: umbrellaA.id }, archivedAt: null, isFinished: false, approvalStatus: 'APPROVED' }, select: { id: true, parentCourseId: true } });
+  ok(await req(`/cycles/${otherCycle.id}/instructors`, 'POST', { instructorId: teacher.id, hourlyRate: 222 }, main));
+  const rateCycle = await prisma.cycle.findFirst({ where: { parentCourseId: umbrellaA.id, archivedAt: null, isFinished: false, approvalStatus: 'APPROVED' }, select: { id: true } });
+  if (rateCycle) ok(await req(`/cycles/${rateCycle.id}/instructors`, 'POST', { instructorId: teacher.id, hourlyRate: 999 }, main));
+  teacherInfo = ok(await req(`/employees/${teacher.id}/details`, 'GET', undefined, main));
+  const rateOf = id => teacherInfo.teaches.find(t => t.courseId === id)?.hourlyRate;
+  assert.equal(rateOf(otherCycle.parentCourseId), 222);
+  assert.equal(rateOf(umbrellaA.id), 200);
   // Turning the toggle off closes the tab again.
   ok(await req(`/users/${joeAccount.id}/permissions`, 'PUT', { canPlacementTest: false }, main));
   assert.equal((await req('/placements', 'GET', undefined, await login('Joe'))).status, 403);
