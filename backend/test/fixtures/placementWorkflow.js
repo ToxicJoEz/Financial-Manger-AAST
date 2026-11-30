@@ -138,6 +138,31 @@ try {
   assert(salary.rows.every(r => ['PAID', 'PROCESSING', 'OWED'].includes(r.status) && r.cycle && ['Group', 'Private'].includes(r.type) && r.amountMinor > 0));
   assert(salary.rows.filter(r => r.status === 'PAID').every(r => r.paidAt || r.paidAt === null));
   assert.equal((await req(`/employees/${withPay.instructorId}/salary-report`, 'GET', undefined, fouad)).status, 403);
+  // Detailed batch PDF data: every employee in a batch with each cycle's details (admins and the main mod only).
+  const someRun = await prisma.paymentRun.findFirst({ where: { payments: { some: { status: { not: 'CANCELLED' } } } }, select: { id: true } });
+  if (someRun) {
+    const runDetails = ok(await req(`/finances/runs/${someRun.id}/details`, 'GET', undefined, main));
+    assert(runDetails.run.label.startsWith('Payment batch ') && runDetails.payments.length > 0);
+    assert(runDetails.payments.every(p => p.status !== 'CANCELLED' && p.earnings.every(e => e.cycle && e.branch && ['Group', 'Private'].includes(e.type) && Number.isFinite(e.amountMinor))));
+    assert.equal((await req(`/finances/runs/${someRun.id}/details`, 'GET', undefined, fouad)).status, 403);
+  }
+  // Roles: chosen by hand (only Instructor for now); being put on a cycle makes an employee an instructor for good.
+  assert.equal((await req('/employees', 'POST', { name: 'Role Person', branches: 'MIAMI', roles: ['MANAGER'] }, main)).status, 400);
+  const rolePerson = ok(await req('/employees', 'POST', { name: 'Role Person', branches: 'MIAMI', roles: [] }, main));
+  assert.equal(rolePerson.roles, '');
+  ok(await req(`/employees/${rolePerson.id}`, 'PUT', { roles: ['INSTRUCTOR'] }, main));
+  let roleInfo = ok(await req(`/employees/${rolePerson.id}/details`, 'GET', undefined, main));
+  assert.equal(roleInfo.roles, 'INSTRUCTOR');
+  assert.deepEqual(roleInfo.lockedRoles, []);
+  ok(await req(`/employees/${rolePerson.id}`, 'PUT', { roles: [] }, main));
+  assert.equal(ok(await req(`/employees/${rolePerson.id}/details`, 'GET', undefined, main)).roles, '');
+  const roleCycle = await prisma.cycle.findFirst({ where: { archivedAt: null, isFinished: false, approvalStatus: 'APPROVED', branch: 'MIAMI' }, select: { id: true } });
+  ok(await req(`/cycles/${roleCycle.id}/instructors`, 'POST', { instructorId: rolePerson.id, hourlyRate: 150 }, main));
+  roleInfo = ok(await req(`/employees/${rolePerson.id}/details`, 'GET', undefined, main));
+  assert.equal(roleInfo.roles, 'INSTRUCTOR');
+  assert.deepEqual(roleInfo.lockedRoles, ['INSTRUCTOR']);
+  ok(await req(`/employees/${rolePerson.id}`, 'PUT', { roles: [] }, main));
+  assert.equal(ok(await req(`/employees/${rolePerson.id}/details`, 'GET', undefined, main)).roles, 'INSTRUCTOR');
   // Employees: email, the courses they teach and their usual rate, suggested when they are put on a cycle.
   const [umbrellaA, umbrellaB] = await prisma.course.findMany({ where: { archivedAt: null }, take: 2, orderBy: { name: 'asc' } });
   assert.equal((await req('/employees', 'POST', { name: 'Rate Teacher', email: 'not-an-email' }, main)).status, 400);

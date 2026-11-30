@@ -516,3 +516,70 @@ export const returnPaidToProcessing = atomic(async (req, res, next) => {
     next(error);
   }
 });
+
+// One payment batch in full, for its detailed PDF: every employee paid (or being paid) in it, and for each one the
+// cycles the payment covers with their course, branch, dates, class time, hours × rate and amount.
+// Payments returned to unpaid (cancelled) are left out.
+export const getRunDetails = async (req, res, next) => {
+  try {
+    const run = await prisma.paymentRun.findUnique({
+      where: { id: req.params.runId },
+      include: {
+        payments: {
+          where: { status: { not: 'CANCELLED' } },
+          orderBy: { instructorName: 'asc' },
+          include: {
+            earnings: {
+              orderBy: { cycleName: 'asc' },
+              include: {
+                course: {
+                  select: {
+                    name: true, branch: true, startDate: true, endDate: true, classStartTime: true, classEndTime: true, venue: true,
+                    parentCourse: { select: { name: true, isPrivate: true } },
+                    enrollments: { where: { deletedAt: null }, select: { student: { select: { name: true } } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+    if (!run) return res.status(404).json({ error: 'Payment batch not found.' });
+    const monthName = new Date(Date.UTC(run.year, run.month - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    res.json({
+      run: { id: run.id, number: run.number, label: `Payment batch ${run.number} · ${monthName}`, initiatedDate: run.initiatedDate },
+      payments: run.payments.map(p => ({
+        id: p.id,
+        instructorId: p.instructorId,
+        name: p.instructorName,
+        employeeId: p.earnings.find(e => e.employeeId)?.employeeId || null,
+        status: p.status,
+        initiatedDate: p.initiatedDate,
+        actualPaymentDate: p.actualPaymentDate,
+        earnings: p.earnings.map(e => {
+          const c = e.course;
+          const isPrivate = c?.parentCourse?.isPrivate ?? e.isPrivate;
+          return {
+            id: e.id,
+            cycle: c?.name || e.cycleName,
+            course: c?.parentCourse?.name || null,
+            type: isPrivate ? 'Private' : 'Group',
+            branch: c?.branch || e.branch,
+            startDate: c?.startDate || null,
+            endDate: c?.endDate || null,
+            classStartTime: c?.classStartTime || null,
+            classEndTime: c?.classEndTime || null,
+            venue: c?.venue || null,
+            students: isPrivate ? (c?.enrollments || []).map(x => x.student?.name).filter(Boolean) : [],
+            hours: e.hours,
+            rate: Number(e.rate),
+            amountMinor: Number(e.amountMinor)
+          };
+        })
+      }))
+    });
+  } catch (error) {
+    next(error);
+  }
+};

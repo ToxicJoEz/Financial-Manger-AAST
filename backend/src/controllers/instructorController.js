@@ -1,7 +1,7 @@
 import { recordCause } from '../utils/auditContext.js';
 import { checkPhone } from '../utils/people.js';
 import { createHash } from 'node:crypto';
-import { employeeName, employeeNumber, employeeBranches } from '../utils/employees.js';
+import { employeeName, employeeNumber, employeeBranches, employeeRoles } from '../utils/employees.js';
 import { hidePayroll } from '../utils/courseView.js';
 import { canSeePayroll, branchScopeOf } from '../utils/access.js';
 import prisma, { atomic, Prisma } from '../db/prisma.js';
@@ -113,7 +113,8 @@ export const createInstructor = atomic(async (req, res) => {
     let { name, branches, employeeId, mobile } = req.body;
     checkPhone(mobile);
     const email = readEmail(req.body.email),
-      teaches = readTeaches(req.body.teaches);
+      teaches = readTeaches(req.body.teaches),
+      roles = employeeRoles(req.body.roles);
 
     if (!name || !name.trim()) {
       return res.status(400).json({ error: 'Employee name is required.' });
@@ -136,7 +137,7 @@ export const createInstructor = atomic(async (req, res) => {
     )
       return res.status(400).json({ error: 'Enter a valid employee name and employee ID (maximum 80 characters).' });
     const inst = await prisma.instructor.create({
-      data: { name: cleanName, branches: employeeBranches(branches).join(','), employeeId: cleanId || null, mobile, email: email ?? null }
+      data: { name: cleanName, branches: employeeBranches(branches).join(','), employeeId: cleanId || null, mobile, email: email ?? null, roles: roles.join(',') }
     });
     await saveTeaches(inst.id, teaches, req.user);
 
@@ -158,7 +159,8 @@ export const updateInstructor = atomic(async (req, res) => {
     let { name, branches, employeeId, mobile } = req.body;
     checkPhone(mobile);
     const email = readEmail(req.body.email),
-      teaches = readTeaches(req.body.teaches);
+      teaches = readTeaches(req.body.teaches),
+      roles = req.body.roles === undefined ? undefined : employeeRoles(req.body.roles);
 
     const existing = await prisma.instructor.findUnique({ where: { id } });
     if (!existing) {
@@ -183,6 +185,11 @@ export const updateInstructor = atomic(async (req, res) => {
     if (employeeId !== undefined) updateData.employeeId = employeeNumber(employeeId) || null;
     if (mobile !== undefined) updateData.mobile = mobile;
     if (email !== undefined) updateData.email = email;
+    if (roles !== undefined) {
+      // Someone who teaches or has taught a cycle stays an instructor.
+      if (!roles.includes('INSTRUCTOR') && (await prisma.courseInstructor.count({ where: { instructorId: id } }))) roles.push('INSTRUCTOR');
+      updateData.roles = roles.join(',');
+    }
 
     const inst = await prisma.instructor.update({
       where: { id },
@@ -261,7 +268,7 @@ export const getEmployeeDirectory = async (req, res) => {
     const scope = branchScopeOf(req.user);
     const inBranch = scope ? Prisma.sql`AND c.branch = ${scope}` : Prisma.empty;
     const directory = Prisma.sql`WITH directory AS (
-   SELECT i.id,i.name,i."employeeId",i.mobile,i.email,i.branches,i."archivedAt",
+   SELECT i.id,i.name,i."employeeId",i.mobile,i.email,i.roles,i.branches,i."archivedAt",
     COUNT(c.id) FILTER (WHERE NOT c."isFinished" AND c."archivedAt" IS NULL AND p."archivedAt" IS NULL ${inBranch})::int AS "activeCount",
     COUNT(c.id) FILTER (WHERE c."isFinished" ${inBranch})::int AS "completedCount"
    FROM "Instructor" i LEFT JOIN "CourseInstructor" a ON a."instructorId"=i.id
@@ -305,6 +312,7 @@ export const getEmployeeDetails = async (req, res) => {
         employeeId: true,
         mobile: true,
         email: true,
+        roles: true,
         branches: true,
         archivedAt: true,
         teaches: {
@@ -361,8 +369,11 @@ export const getEmployeeDetails = async (req, res) => {
     });
     // Usual rates are payroll: only admins and the main mod see them.
     const teaches = canSeePayroll(req.user) ? employee.teaches : employee.teaches.map(({ hourlyRate, ...t }) => t);
+    // Roles that cannot be turned off: anyone who teaches or has taught a cycle is an instructor.
+    const lockedRoles = (await prisma.courseInstructor.count({ where: { instructorId: employee.id } })) ? ['INSTRUCTOR'] : [];
     res.json({
       ...employee,
+      lockedRoles,
       teaches,
       courseAssignments,
       paidPayments: payments.map(({ amountMinor, ...row }) => ({ ...row, amount: Number(amountMinor) / 100 }))

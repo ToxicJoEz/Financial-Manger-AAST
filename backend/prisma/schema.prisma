@@ -74,6 +74,8 @@ model Instructor {
   employeeId String? @unique  // Employee ID
   mobile     String?  // Mobile Number
   email      String?
+  // Roles, comma-separated (for now only INSTRUCTOR). Anyone put on a cycle is an instructor.
+  roles      String   @default("")
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
   

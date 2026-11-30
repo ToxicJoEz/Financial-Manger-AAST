@@ -105,7 +105,7 @@ export default function MoneyChecks() {
     <div className="money-checks-intro">
       <div><h2><ClipboardCheck size={20} />Branch money checks</h2><p>Every tuition payment, refund, correction and book payment on a branch's cycles stays unchecked until it is confirmed against the paperwork. Pick a branch, select records and mark them checked.</p></div>
     </div>
-    <div className="money-check-branches" role="tablist" aria-label="Branch">{CHECKED_BRANCHES.map(b => <button key={b} type="button" role="tab" aria-selected={b === branch} className={b === branch ? 'active' : ''} style={{ '--branch-color': getBranchColor(b) }} onClick={() => { setParams({ branch: b }); setSelected([]); }}><i aria-hidden="true" />{branchName(b)}{waiting[b] > 0 && <span>{waiting[b]}</span>}</button>)}</div>
+    <div className="money-check-branches" role="tablist" aria-label="Branch">{CHECKED_BRANCHES.map(b => <button key={b} type="button" role="tab" aria-selected={b === branch} className={b === branch ? 'active' : ''} style={{ '--branch-color': getBranchColor(b) }} onClick={() => { setParams({ branch: b }); setSelected([]); }}>{branchName(b)}{waiting[b] > 0 && <span>{waiting[b]}</span>}</button>)}</div>
     {summary && <div className="metric-grid money-check-metrics">
       <Metric tone="peach" icon={Clock3} label="Unchecked" value={<><small>EGP</small><AnimatedNumber value={summary.unchecked.amount} /></>} detail={`${summary.unchecked.count} records waiting`} />
       <Metric tone="blue" icon={AlertTriangle} label="Changed after check" value={<AnimatedNumber value={summary.changed.count} />} detail="Checked records that later changed" />

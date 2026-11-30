@@ -38,3 +38,31 @@
   .tab-count { display: inline-flex; min-width: 20px; justify-content: center; padding: 1px 6px; border-radius: 999px; background: #eef2ff; color: #4c65eb; font-size: 11px; font-weight: 700; }
   small { font-size: 12px; line-height: 1.5; }
 }
+
+// Add / edit employee: a wider window so the fields, branches, roles and courses have room without scrolling.
+.employee-form-modal { width: min(1000px, calc(100vw - 40px)); max-width: 1000px; }
+.dialog-motion:has(> .employee-form-modal) { max-width: 1020px; }
+.employee-form-fields { display: flex; flex-direction: column; gap: 20px;
+  .input-label { display: block; margin-bottom: 6px; }
+  small.muted { display: block; margin-top: 8px; font-size: 12px; }
+}
+.employee-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px;
+  label { display: flex; flex-direction: column; min-width: 0; }
+}
+.employee-form-pair { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 18px 28px; }
+.employee-form-modal .teaches-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 980px) { .employee-form-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .employee-form-grid, .employee-form-pair, .employee-form-modal .teaches-list { grid-template-columns: minmax(0, 1fr); }
+}
+.role-locked { display: inline-flex; align-items: center; gap: 6px; cursor: not-allowed; opacity: .9; }
+// The employee's roles next to their ID in the list and cards.
+.employee-role-chip { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #eef2ff; color: #34479b; font-size: 10px; font-weight: 700; vertical-align: middle; }
+// Branch toggles in the employee form, each in its branch's colour: tinted when off, filled when on.
+.branch-toggle { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer;
+  color: var(--branch-color); background: color-mix(in srgb, var(--branch-color) 7%, #fff); border: 1px solid color-mix(in srgb, var(--branch-color) 30%, #fff);
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+  &:hover { background: color-mix(in srgb, var(--branch-color) 14%, #fff); }
+  &.is-on { color: #fff; background: var(--branch-color); border-color: var(--branch-color); }
+  &:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--branch-color) 30%, transparent); }
+}

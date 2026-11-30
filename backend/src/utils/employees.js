@@ -22,3 +22,14 @@ export function employeeBranches(value) {
     throw Object.assign(new Error('Choose at least one valid branch.'), { status: 400 });
   return [...new Set(list)];
 }
+
+// Employee roles. Anyone who teaches or has taught a cycle is always an INSTRUCTOR.
+export const EMPLOYEE_ROLES = ['INSTRUCTOR'];
+export function employeeRoles(value) {
+  const list = (Array.isArray(value) ? value : String(value || '').split(','))
+    .map(r => String(r).trim().toUpperCase())
+    .filter(Boolean);
+  if (list.some(r => !EMPLOYEE_ROLES.includes(r)))
+    throw Object.assign(new Error('Choose a valid role.'), { status: 400 });
+  return [...new Set(list)];
+}

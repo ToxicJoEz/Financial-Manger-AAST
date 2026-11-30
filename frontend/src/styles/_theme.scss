@@ -385,3 +385,12 @@ th.select-column { font-size: 0 !important; overflow: hidden; }
 .course-ledger tr.level-chain-gap td { height: 14px; padding: 0 !important; border: 0 !important; background: var(--surface); box-shadow: none !important; }
 // Branch mods: their branch shown as a fixed tab (not a filter).
 .branch-picker.is-fixed span { padding: 7px 14px; border-radius: var(--radius-md); font-size: 12px; font-weight: 800; color: #fff; background: var(--branch-color); }
+
+// Branch names wear their branch's colour themselves (no coloured dot beside them).
+.catalog-branch-list > span, .payroll-branch-chip, .income-branch-badge, .directory-branches .branch-label,
+.employee-branch-filters button:not(.active), .money-check-branches button:not(.active):not([aria-selected="true"]),
+.income-branch-filters button:not(.active) strong {
+  color: color-mix(in srgb, var(--branch-color) 82%, #10213d);
+}
+.directory-branches .branch-label { background: color-mix(in srgb, var(--branch-color) 9%, #fff); border: 1px solid color-mix(in srgb, var(--branch-color) 22%, #fff); border-radius: 6px; padding: 4px 8px; font-weight: 700; }
+.catalog-branch-list > span.has-cycles { background: color-mix(in srgb, var(--branch-color) 8%, #fff); border-color: color-mix(in srgb, var(--branch-color) 25%, #fff); }
