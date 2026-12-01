@@ -97,3 +97,6 @@ test('Branch mod cycles wait for approval, lock when approved; exam umbrellas al
 
 test('Placement tests: testers record results for their branches; students are placed when they join a cycle', () =>
   fixture('placementWorkflow.js'));
+
+test('Attendance: instructors take today’s attendance on their own courses; managers see and correct any day', () =>
+  fixture('attendanceWorkflow.js'));

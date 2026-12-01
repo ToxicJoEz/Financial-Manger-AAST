@@ -40,14 +40,14 @@ export default function Login() {
       <Guilloche />
       <div className="auth-emblem">
         <img src={crest} alt="Arab Academy for Science, Technology and Maritime Transport · International Examination Centre" width="900" height="698" decoding="async" fetchPriority="high" />
-        <div className="auth-lockup" aria-hidden="true"><strong>AAST</strong><i /><span>Finance</span></div>
+        <div className="auth-lockup" aria-hidden="true"><strong>AAST</strong><i /><span>Courses</span></div>
       </div>
       <p className="auth-institution">Arab Academy for Science, Technology <span>&amp;</span> Maritime Transport</p>
     </aside>
 
     <main className="auth-main">
       <MotionSurface className="auth-card" distance={10}>
-        <header className="auth-heading"><span className="auth-eyebrow"><Lock size={12} strokeWidth={2.4} />AAST Finance</span><h1>Sign in</h1></header>
+        <header className="auth-heading"><span className="auth-eyebrow"><Lock size={12} strokeWidth={2.4} />AAST Course Management</span><h1>Sign in</h1></header>
         <form onSubmit={submit} aria-describedby={error ? 'auth-error' : undefined}>
           {error && <div id="auth-error" className="auth-error" role="alert"><AlertCircle size={17} /><span>{error}</span></div>}
           <div className="auth-field">

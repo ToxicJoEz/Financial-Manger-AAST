@@ -74,7 +74,7 @@ export async function downloadEmployeeSalaryReport({ report, include, period, ge
 
   const element = document.createElement('div');
   element.innerHTML = `<style>${REPORT_STYLE}</style><div class="r">
-    <div class="head"><div><div class="brand">AAST Finance · International Examination Centre</div><h1>Salary report</h1></div><div class="stamp">Generated ${date(new Date())}<br>by ${escape(generatedBy || '—')}</div></div>
+    <div class="head"><div><div class="brand">AAST · International Examination Centre</div><h1>Salary report</h1></div><div class="stamp">Generated ${date(new Date())}<br>by ${escape(generatedBy || '—')}</div></div>
     <div class="facts">
       <div class="line"><div class="f"><span>Employee</span><b>${escape(e.name)}</b></div><div class="f"><span>Employee ID</span><b>${escape(e.employeeId || '—')}</b></div><div class="f"><span>Branches</span><b>${escape(String(e.branches || '').split(',').filter(Boolean).join(', ') || '—')}</b></div><div class="f"><span>Phone</span><b>${escape(e.mobile || '—')}</b></div></div>
       <div class="line"><div class="f"><span>Period</span><b>${escape(period?.label || 'Lifetime')}</b></div><div class="f"><span>Includes</span><b>${chosen.map(([, t]) => t.replace(' salary', '')).join(', ')}</b></div><div class="f"><span>Cycles</span><b>${rows.length}</b></div><div class="f"><span>Grand total</span><b>${egp(grand)} EGP</b></div></div>

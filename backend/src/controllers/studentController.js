@@ -317,7 +317,11 @@ export const getStudentDetails = async (req, res, next) => {
         placed: next ? { at: next.enrolledAt, cycle: next.course } : null
       };
     });
-    res.json({ student, enrollments: enrichedEnrollments, placementTests });
+    // Attendance in each cycle: days attended and absent (3 or more absences is flagged on screen).
+    const marks = await prisma.attendance.groupBy({ by: ['courseId', 'present'], where: { studentId: student.id }, _count: true });
+    const attendance = {};
+    for (const m of marks) (attendance[m.courseId] ||= { present: 0, absent: 0 })[m.present ? 'present' : 'absent'] += m._count;
+    res.json({ student, enrollments: enrichedEnrollments.map(e => ({ ...e, attendance: attendance[e.courseId] || null })), placementTests });
   } catch (error) {
     next(error);
   }

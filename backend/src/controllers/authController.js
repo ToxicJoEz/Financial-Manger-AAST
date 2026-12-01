@@ -83,7 +83,10 @@ export const loginUser = atomic(async (req, res, next) => {
           canManageBooks: Boolean(user.canManageBooks),
           canPlacementTest: Boolean(user.canPlacementTest),
           branchScope: user.branchScope ?? null,
-          branches: user.branches ?? null
+          branches: user.branches ?? null,
+          firstName: user.firstName ?? null,
+          lastName: user.lastName ?? null,
+          instructorId: user.instructorId ?? null
         },
         token: generateToken(user.id)
       });

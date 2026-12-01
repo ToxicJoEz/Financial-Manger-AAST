@@ -14,7 +14,7 @@ model User {
   id        String   @id @default(uuid())
   username  String   @unique
   password  String?
-  role      String   @default("user") // 'user', 'mod', 'admin'
+  role      String   @default("user") // 'user', 'mod', 'admin', 'instructor'
   email     String?
   firstName String?
   lastName  String?
@@ -29,6 +29,9 @@ model User {
   branchScope String?
   // Users (role "user") see only these branches (comma-separated); none means nothing until assigned.
   branches String?
+  // Instructor accounts only: the employee they sign in as. They see only their own cycles ("My courses").
+  instructorId String?     @unique
+  instructor   Instructor? @relation(fields: [instructorId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -85,6 +88,33 @@ model Instructor {
   courseAssignments  CourseInstructor[]
   pendingAssignments PendingAssignment[]
   teaches            InstructorCourseRate[]
+  account            User?
+  attendanceTaken    Attendance[]
+}
+
+// One student's attendance in one cycle on one day (Cairo date, YYYY-MM-DD): present or absent, with an optional
+// note. Instructors mark today only and can change it for 15 minutes after the first mark; admins and the main mod
+// can mark or correct any day.
+model Attendance {
+  id           String      @id @default(uuid())
+  courseId     String
+  course       Cycle       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  day          String
+  present      Boolean
+  note         String?
+  // The instructor who took it (empty when an admin or the main mod entered it).
+  instructorId String?
+  instructor   Instructor? @relation(fields: [instructorId], references: [id], onDelete: SetNull)
+  markedBy     String
+  updatedBy    String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([courseId, studentId, day])
+  @@index([courseId, day])
+  @@index([instructorId])
 }
 
 // The umbrella courses an employee teaches, with their usual hourly rate for each (piasters; empty when not set).
@@ -169,6 +199,7 @@ model Cycle {
   updatedAt    DateTime @updatedAt
 
   instructors  CourseInstructor[]
+  attendance   Attendance[]
   pendingAssignments PendingAssignment[]
   retainedIncome RetainedEnrollmentIncome[]
   enrollments  Enrollment[]
@@ -255,6 +286,7 @@ model Student {
 
   enrollments        Enrollment[]
   placementTests     PlacementTest[]
+  attendance         Attendance[]
 }
 
 // A placement test result entered by the testing office: the score and the level they recommend. The student is

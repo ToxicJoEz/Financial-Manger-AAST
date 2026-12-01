@@ -1,0 +1,77 @@
+// Attendance grid (course details and employee details): students down, days across, the first column fixed.
+.attendance-scroll { overflow-x: auto; border: 1px solid #e1e7f0; border-radius: 12px; background: #fff; }
+.attendance-grid { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 12.5px;
+  th, td { border-bottom: 1px solid #eef1f6; padding: 0; text-align: center; white-space: nowrap; }
+  thead th { position: sticky; top: 0; background: #f6f8fc; color: #5d6f8c; font-size: 11px; font-weight: 700; padding: 9px 8px; z-index: 1;
+    &.is-today { color: #3d55d4; background: #eef2ff; }
+  }
+  .att-name { position: sticky; left: 0; z-index: 2; text-align: left; background: #fff; padding: 8px 12px; min-width: 170px; max-width: 240px; border-right: 1px solid #e1e7f0;
+    span { display: block; font-weight: 600; color: #1d2c48; overflow: hidden; text-overflow: ellipsis; }
+    small { display: block; color: #9aa8c0; font-size: 10.5px; font-weight: 500; }
+  }
+  thead .att-name { background: #f6f8fc; z-index: 3; }
+  tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+  tr.is-left .att-name span { color: #8a98ae; }
+  td { min-width: 64px; height: 38px; }
+  td > button, td > .att-cell { position: relative; display: grid; place-items: center; width: 100%; height: 38px; border: 0; background: none; color: inherit; font: inherit; }
+  td > button { cursor: pointer; &:hover { background: #f1f4fb; } &:focus-visible { outline: 2px solid #4c65eb; outline-offset: -2px; } }
+  td.is-present { color: #12703f; background: #f3fbf6; }
+  td.is-absent { color: #b42323; background: #fff5f5; }
+  .att-blank { color: #c3cbd9; font-size: 18px; line-height: 1; }
+  .att-has-note { position: absolute; top: 5px; right: 6px; color: #c08a00; }
+  .att-total { position: sticky; right: 0; background: #fff; border-left: 1px solid #e1e7f0; padding: 0 12px; min-width: 92px; color: #4f6282;
+    b { color: #1d2c48; } small { margin-left: 6px; color: #8a98ae; }
+  }
+  thead .att-total { background: #f6f8fc; }
+}
+.attendance-empty { padding: 18px 4px; }
+.cycle-attendance { display: flex; flex-direction: column; gap: 12px; }
+.attendance-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  p { margin: 0; color: #5d6f8c; font-size: 13px; }
+}
+.attendance-add-day { display: flex; align-items: center; gap: 8px; .date-input-shell { width: 160px; } }
+.attendance-cell-dialog { width: min(420px, 100%); display: flex; flex-direction: column; gap: 10px;
+  h3 { margin: 0; } p { margin: 0; }
+}
+.attendance-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border-radius: 12px; border: 2px solid #d7deea; background: #fff; color: #5d6f8c; font-weight: 700; cursor: pointer; }
+  .is-yes.on { background: #16a34a; border-color: #16a34a; color: #fff; }
+  .is-no.on { background: #dc2626; border-color: #dc2626; color: #fff; }
+}
+// Employee details: one sheet per cycle.
+.employee-attendance { display: flex; flex-direction: column; gap: 16px; }
+.employee-attendance-sheet { border: 1px solid #e1e7f0; border-radius: 14px; padding: 14px; background: #fff;
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin-bottom: 10px;
+    h4 { margin: 0; font-size: 15px; color: #1d2c48; } span { color: #6b7b95; font-size: 12px; }
+  }
+}
+.employee-detail-tabs { margin-bottom: 18px; }
+// The employee's instructor account (sign-in for My courses).
+.instructor-account { display: flex; flex-direction: column; gap: 12px;
+  form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 10px; align-items: end; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #4f6282; font-weight: 600; }
+  .account-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: #4f6282; font-size: 13px; b { color: #1d2c48; } }
+  .account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+}
+@media (max-width: 640px) { .instructor-account form { grid-template-columns: minmax(0, 1fr); } }
+// Absence warnings (3 or more in a cycle) and the export buttons.
+.attendance-exports { display: flex; flex-wrap: wrap; gap: 8px; }
+.attendance-warning { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 12px; border-radius: 10px; background: #fff4e0; color: #8a4a00; font-size: 13px; font-weight: 600; svg { flex-shrink: 0; } }
+.attendance-grid tr.is-warned .att-name { background: #fffaf0; }
+.att-warn { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; padding: 1px 7px; border-radius: 999px; background: #ffe7c2; color: #8a4a00; font-size: 10.5px; font-weight: 700; font-style: normal; }
+// A cycle's attendance line in the student pop-up.
+.student-attendance-line { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: #5d6f8c;
+  b { color: #1d2c48; }
+  &.is-warned { color: #8a4a00; b { color: #8a4a00; } }
+}
+// Team & access: instructor accounts, apart from the team.
+.instructor-accounts { margin-top: 28px; }
+.instructor-accounts-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px;
+  h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 800; color: #1d2c48; svg { color: #0d7a68; } }
+  p { margin: 4px 0 0; color: #6b7b95; font-size: 13px; }
+  > span { padding: 3px 10px; border-radius: 999px; background: #e3f5ef; color: #0d6b5b; font-weight: 800; font-size: 13px; }
+}
+.instructor-accounts > .card { border-top: 3px solid #0d7a68; }
+.team-avatar.is-instructor { background: #e3f5ef; color: #0d6b5b; }
+.instructor-branches { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; span { padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; color: color-mix(in srgb, var(--branch-color) 82%, #10213d); background: color-mix(in srgb, var(--branch-color) 9%, #fff); } }
+.instructor-accounts-empty { padding: 16px; }

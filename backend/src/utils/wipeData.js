@@ -13,10 +13,16 @@ export const wipedTables = () =>
 export const wipeSql = actor => [
   // The activity log is protected against deletion; that is lifted only inside this transaction.
   'ALTER TABLE "SystemLog" DISABLE TRIGGER USER',
+  // Accounts are kept; instructor accounts just lose the link to their (wiped) employee.
+  'UPDATE "User" SET "instructorId" = NULL WHERE "instructorId" IS NOT NULL',
   // No CASCADE: if a table that points at these were missing from the list, the wipe fails instead of spreading.
+  // Employees are deleted after the truncate: accounts point at them (instructor accounts), and Postgres will not
+  // truncate a table that a kept table points at.
   `TRUNCATE ${wipedTables()
+    .filter(t => t !== 'Instructor')
     .map(t => `"${t}"`)
     .join(', ')}`,
+  'DELETE FROM "Instructor"',
   'ALTER TABLE "SystemLog" ENABLE TRIGGER USER',
   `INSERT INTO "SystemLog" ("id", "action", "description", "actorUsername", "category", "outcome", "createdAt")
    VALUES (gen_random_uuid()::text, 'WIPE_ALL_BUT_ACCOUNTS',

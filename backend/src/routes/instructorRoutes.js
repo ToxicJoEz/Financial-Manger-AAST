@@ -1,3 +1,4 @@
+import { getEmployeeAccount, createEmployeeAccount, resetEmployeePassword, removeEmployeeAccount, getEmployeeAttendance } from '../controllers/attendanceController.js';
 import { previewEmployees, commitEmployees } from '../controllers/employeeImportController.js';
 import express from 'express';
 import {
@@ -30,6 +31,12 @@ router.get('/:id/details', modOrAbove, getEmployeeDetails);
 router.get('/:id/salary-report', payrollManager, getEmployeeSalaryReport);
 // The employee's usual rate for a cycle's course, suggested in the rate box: admins and the main mod.
 router.get('/:id/suggested-rate', payrollManager, getSuggestedRate);
+// The employee's instructor account and the attendance they took: admins and the main mod.
+router.get('/:id/account', payrollManager, getEmployeeAccount);
+router.post('/:id/account', payrollManager, createEmployeeAccount);
+router.put('/:id/account/password', payrollManager, resetEmployeePassword);
+router.delete('/:id/account', payrollManager, removeEmployeeAccount);
+router.get('/:id/attendance', payrollManager, getEmployeeAttendance);
 router.post(
   '/import/preview',
   modOrAbove,

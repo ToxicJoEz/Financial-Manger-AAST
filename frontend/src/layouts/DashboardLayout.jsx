@@ -115,7 +115,7 @@ export default function DashboardLayout() {
     {mobileOpen && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
     <aside ref={sidebarRef} className={`sidebar ${mobileOpen ? 'is-open' : ''}`} aria-label="Main navigation">
       <div className="sidebar-texture" aria-hidden="true"><Guilloche className="sidebar-guilloche" /></div>
-      <div className="sidebar-brand"><Link to="/" aria-label="AAST Finance overview"><Brand inverse /></Link><button className="icon-button sidebar-close" aria-label="Close menu" onClick={() => setMobileOpen(false)}><PanelLeftClose size={20} /></button></div>
+      <div className="sidebar-brand"><Link to="/" aria-label="AAST Course Management overview"><Brand inverse /></Link><button className="icon-button sidebar-close" aria-label="Close menu" onClick={() => setMobileOpen(false)}><PanelLeftClose size={20} /></button></div>
       <div className="nav-section-label">Workspace</div>
       <nav className="side-nav">{nav.map(({ to, name, icon: Icon, color }) => <NavLink key={to} to={to} end={to === '/'} style={{ '--nav-color': color }} className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}><Icon size={19} strokeWidth={1.8} /><span>{name}</span>{navCount(to) > 0 ? <span className="nav-count" aria-label={`${navCount(to)} need attention`}>{navCount(to) > 99 ? '99+' : navCount(to)}</span> : to === '/finances' && <span className="nav-tag">EGP</span>}</NavLink>)}</nav>
       <div className="nav-section-label administration-label">Settings</div>
@@ -134,7 +134,7 @@ export default function DashboardLayout() {
         </div><Link className="top-avatar" to="/profile" aria-label="My profile">{initials(fullName(user))}</Link></div>
       </header>
       <main id="main-content" className="workspace-main"><MotionRegion transitionKey={location.pathname === '/finances' || location.pathname.startsWith('/finances/') ? '/finances' : location.pathname} className="page-transition">{outlet}</MotionRegion></main>
-      <footer className="workspace-footer"><span><span className="footer-dot" />AAST Finance</span><span>A little clarity. A better workday.</span></footer>
+      <footer className="workspace-footer"><span><span className="footer-dot" />AAST Course Management</span><span>A little clarity. A better workday.</span></footer>
     </div>
   </div><AnimatePresence>{reviewRequest && <AssignmentReviewDialog key={reviewRequest.id} request={reviewRequest} onClose={() => setReviewRequest(null)} />}</AnimatePresence></RequestReviewContext.Provider>;
 }

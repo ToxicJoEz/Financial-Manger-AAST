@@ -1,4 +1,4 @@
-# AAST Finance Manager
+# AAST Course Management
 
 React/Vite frontend and Express/Prisma backend using PostgreSQL in every environment.
 

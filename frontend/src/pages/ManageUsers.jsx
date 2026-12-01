@@ -5,6 +5,7 @@ import { PageHeading } from '../components/WorkspaceUI';
 import Dialog from '../components/Dialog';
 import BackupPanel from '../components/BackupPanel';
 import BranchManager from '../components/BranchManager';
+import InstructorAccounts from '../components/InstructorAccounts';
 import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import { AuthContext } from '../context/AuthContext';
@@ -221,6 +222,8 @@ const ManageUsers = () => {
         </tbody>
       </table>}
     </div>
+    {/* Instructor accounts are listed apart from the team (admins and the main mod). */}
+    {mainManager && <InstructorAccounts />}
 
     <AnimatePresence>{adding && <Dialog title="Add person" onClose={saving ? () => {} : () => setAdding(null)}>
       <form className="modal-content card team-dialog" onSubmit={createAccount}>

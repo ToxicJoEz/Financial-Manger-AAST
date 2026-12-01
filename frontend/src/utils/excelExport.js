@@ -2,7 +2,7 @@ export async function createExcelBuffer(report) {
   const module = await import('exceljs');
   const ExcelJS = module.default || module;
   const book = new ExcelJS.Workbook();
-  book.creator = 'AAST Finance';
+  book.creator = 'AAST Course Management';
   book.created = new Date(report.generatedAt);
   const names = {
     courses: 'Cycles',
@@ -59,7 +59,7 @@ export async function createExcelBuffer(report) {
   }, {
     width: 95
   }];
-  info.addRow(['AAST Finance', 'Export details']);
+  info.addRow(['AAST Course Management', 'Export details']);
   info.addRow(['Generated (UTC)', report.generatedAt]);
   for (const [key, value] of Object.entries(report.filters)) if (value !== '' && value !== false) info.addRow([key, String(value)]);
   info.addRow(['Dates', 'Courses: course start date, or creation date when start date is unset. Tuition: enrollment date. Payroll: selected earnings-recorded, payment-initiation, or actual-payment date.']);

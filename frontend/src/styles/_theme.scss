@@ -394,3 +394,24 @@ th.select-column { font-size: 0 !important; overflow: hidden; }
 }
 .directory-branches .branch-label { background: color-mix(in srgb, var(--branch-color) 9%, #fff); border: 1px solid color-mix(in srgb, var(--branch-color) 22%, #fff); border-radius: 6px; padding: 4px 8px; font-weight: 700; }
 .catalog-branch-list > span.has-cycles { background: color-mix(in srgb, var(--branch-color) 8%, #fff); border-color: color-mix(in srgb, var(--branch-color) 25%, #fff); }
+
+// Detail windows (employee, student, cycle, activity entry) keep one fixed size: switching tabs or loading data
+// never shrinks or grows the window. The content scrolls inside it, with room kept for the scrollbar so nothing
+// shifts sideways, and new content fades in.
+.course-detail-modal.modal-content.card, .audit-detail-modal.modal-content {
+  height: min(880px, calc(100vh - 48px)); height: min(880px, calc(100dvh - 48px)); max-height: none;
+  overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain;
+}
+@media (max-width: 760px) {
+  .course-detail-modal.modal-content.card, .audit-detail-modal.modal-content { height: calc(100vh - 28px); height: calc(100dvh - 28px); }
+}
+.detail-fade { animation: detail-fade-in .24s ease both; }
+@keyframes detail-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .detail-fade { animation: none; } }
+// Content that replaces a loading line, or a tab's panel, fades in where it appears.
+.course-detail-modal .course-detail, .course-detail-modal .student-profile-identity, .course-detail-modal .student-profile-facts,
+.audit-detail-modal .audit-overview, .audit-detail-modal .audit-change-list { animation: detail-fade-in .24s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .course-detail-modal .course-detail, .course-detail-modal .student-profile-identity, .course-detail-modal .student-profile-facts,
+  .audit-detail-modal .audit-overview, .audit-detail-modal .audit-change-list { animation: none; }
+}

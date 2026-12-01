@@ -1,4 +1,4 @@
-import prisma from '../db/prisma.js';
+import prisma, { Prisma } from '../db/prisma.js';
 import { safeAudit } from '../utils/auditEvent.js';
 // Only admins and the main mod reach these routes, and they see the full log.
 const visibility = () => ({});
@@ -70,6 +70,24 @@ function dayStart(day) {
   }
   return new Date(time);
 }
+// Search looks through everything an entry holds: the action, its description, who did it and to whom, the area,
+// the role, the failure reason and every detail recorded with it. Each word must appear somewhere in the entry (or
+// the exact phrase must), and a person's full name also finds their username, e.g. "sara nabil" finds "sara".
+const like = text => '%' + text.toLowerCase().replace(/[\\%_]/g, c => '\\' + c) + '%';
+async function searchIds(search) {
+  const phrase = String(search || '').trim().replace(/\s+/g, ' ').slice(0, 160);
+  if (!phrase) return null;
+  const terms = phrase.split(' ').slice(0, 8);
+  const people = await prisma.user.findMany({ select: { username: true, firstName: true, lastName: true } });
+  const named = people
+    .filter(u => [u.firstName, u.lastName].filter(Boolean).join(' ').toLowerCase().includes(phrase.toLowerCase()))
+    .map(u => u.username.toLowerCase());
+  const hay = Prisma.sql`lower(concat_ws(' ', "action", replace("action", '_', ' '), "description", "actorUsername", coalesce("targetUsername", ''), "category", coalesce("actorRole", ''), coalesce("errorMessage", ''), coalesce("errorKind", ''), coalesce("details"::text, '')))`;
+  const all = Prisma.join(terms.map(t => Prisma.sql`${hay} LIKE ${like(t)}`), ' AND ');
+  const byName = named.length ? Prisma.sql` OR ${Prisma.join(named.map(u => Prisma.sql`${hay} LIKE ${like(u)}`), ' OR ')}` : Prisma.empty;
+  const rows = await prisma.$queryRaw(Prisma.sql`SELECT id FROM "SystemLog" WHERE (${hay} LIKE ${like(phrase)} OR (${all})${byName}) ORDER BY "createdAt" DESC LIMIT 20000`);
+  return rows.map(r => r.id);
+}
 function filters(req) {
   const where = visibility(req.user),
     q = req.query;
@@ -82,15 +100,6 @@ function filters(req) {
       if (typeof q[key] !== 'string' || q[key].length > 160) fail('Invalid activity filter.');
       where[key] = q[key];
     }
-  if (q.search) {
-    const contains = String(q.search).trim().slice(0, 160);
-    where.OR = [
-      { description: { contains, mode: 'insensitive' } },
-      { actorUsername: { contains, mode: 'insensitive' } },
-      { action: { contains, mode: 'insensitive' } },
-      { errorMessage: { contains, mode: 'insensitive' } }
-    ];
-  }
   if (q.from || q.to) {
     where.createdAt = {};
     if (q.from) where.createdAt.gte = dayStart(q.from);
@@ -109,7 +118,9 @@ export const getSystemLogs = async (req, res, next) => {
       pageSize = 25;
     if (!Number.isInteger(page) || page < 1 || page > 100000) fail('Invalid activity page.');
     const where = filters(req),
-      [items, total, groups] = await prisma.$transaction([
+      ids = await searchIds(req.query.search);
+    if (ids) where.id = { in: ids };
+    const [items, total, groups] = await prisma.$transaction([
         prisma.systemLog.findMany({
           where,
           select: summary,
@@ -143,7 +154,9 @@ export const logOptions = async (req, res, next) => {
       errorKinds: kinds.map(k => k.errorKind).sort(),
       users: [...new Set(rows.map(r => r.actorUsername))].sort(),
       actions: [...new Set(rows.map(r => r.action))].sort(),
-      categories: [...new Set(rows.map(r => r.category))].sort()
+      categories: [...new Set(rows.map(r => r.category))].sort(),
+      // Which actions belong to each area, so the action filter can narrow to the chosen area.
+      actionsByCategory: rows.reduce((map, r) => ((map[r.category] ||= []).includes(r.action) || map[r.category].push(r.action), map), {})
     });
   } catch (e) {
     next(e);

@@ -13,15 +13,43 @@ const isBranchMod = user => user?.role === 'mod' && Boolean(user.branchScope);
 const isMainMod = user => user?.role === 'mod' && !user.branchScope;
 const enforceHierarchy = (reqUser, targetUser) => {
   if (reqUser.role === 'admin') return true;
-  if (isMainMod(reqUser)) return targetUser.role === 'user' || isBranchMod(targetUser);
+  if (isMainMod(reqUser)) return targetUser.role === 'user' || targetUser.role === 'instructor' || isBranchMod(targetUser);
   if (isBranchMod(reqUser)) return targetUser.role === 'user';
   return false;
+};
+
+// Instructor accounts have no role, branches or permissions to change: they are tied to their employee.
+export const notInstructorAccount = async (req, res, next) => {
+  const target = await prisma.user.findUnique({ where: { id: req.params.id }, select: { role: true } });
+  if (target?.role === 'instructor')
+    return res.status(400).json({ error: 'Instructor accounts only take attendance; their access cannot be changed. Manage them from Team & access or the employee.' });
+  next();
+};
+
+// Instructor accounts, listed apart from the team (admins and the main mod): who they are, their employee and
+// whether they can sign in.
+export const getInstructorAccounts = async (req, res, next) => {
+  try {
+    const accounts = await prisma.user.findMany({
+      where: { role: 'instructor' },
+      orderBy: { username: 'asc' },
+      select: {
+        id: true, username: true, firstName: true, lastName: true, isActive: true, isBanned: true, lastLogin: true, createdAt: true,
+        instructor: { select: { id: true, name: true, employeeId: true, branches: true, archivedAt: true } }
+      }
+    });
+    res.json(accounts.map(a => ({ ...a, isLocked: isAccountLocked(a.username) })));
+  } catch (error) {
+    next(error);
+  }
 };
 
 // @desc    Get all users (Admin/Mod only)
 export const getUsers = async (req, res, next) => {
   try {
+    // Instructor accounts are managed from their employee, not here.
     const users = await prisma.user.findMany({
+      where: { role: { not: 'instructor' } },
       select: {
         id: true,
         username: true,

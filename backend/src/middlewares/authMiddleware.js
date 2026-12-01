@@ -5,6 +5,8 @@ import prisma from '../db/prisma.js';
 import { assertMoneyUnlocked } from '../utils/moneyLock.js';
 import { assertCyclesChangeable } from '../utils/cycleLock.js';
 
+const INSTRUCTOR_PATHS = ['/api/auth/', '/api/my/', '/api/users/profile', '/api/activity-events', '/api/branches'];
+
 export const protect = async (req, res, next) => {
   let token;
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
@@ -29,7 +31,8 @@ export const protect = async (req, res, next) => {
           canManageBooks: true,
           canPlacementTest: true,
           branchScope: true,
-          branches: true
+          branches: true,
+          instructorId: true
         }
       });
 
@@ -44,6 +47,11 @@ export const protect = async (req, res, next) => {
         throw new Error('Account disabled or banned');
       }
 
+      // Instructor accounts can only use sign-in, their profile and My courses; everything else is refused.
+      if (user.role === 'instructor' && !INSTRUCTOR_PATHS.some(path => req.originalUrl.startsWith(path))) {
+        res.status(403);
+        throw new Error('Instructor accounts can only use My courses.');
+      }
       req.user = user;
       next();
     } catch (error) {

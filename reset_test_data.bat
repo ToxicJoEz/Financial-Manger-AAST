@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title AAST Finance Manager - reset test data
+title AAST Course Management - reset test data
 cd /d "%~dp0"
 
 echo.

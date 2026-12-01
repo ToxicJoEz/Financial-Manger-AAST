@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title AAST Finance Manager
+title AAST Course Management
 cd /d "%~dp0"
 
 echo Checking development server ports...

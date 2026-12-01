@@ -23,6 +23,7 @@ import Instructors from './pages/Instructors';
 import Courses from './pages/Courses';
 import Finances from './pages/Finances';
 import Students from './pages/Students';
+import MyCourses from './pages/MyCourses';
 import { WorkspaceMotion } from './components/WorkspaceMotion';
 
 // Kicks guests out to the login screen
@@ -55,6 +56,15 @@ const PublicRoute = ({
   return children;
 };
 import { Toaster } from 'react-hot-toast';
+// Instructor accounts only ever see My courses; everyone else never sees it.
+const StaffOnly = ({ children }) => {
+  const { user } = useContext(AuthContext);
+  return user?.role === 'instructor' ? <Navigate to="/my-courses" replace /> : children;
+};
+const InstructorOnly = ({ children }) => {
+  const { user } = useContext(AuthContext);
+  return user?.role === 'instructor' ? children : <Navigate to="/" replace />;
+};
 const CycleRoute = () => { const { courseId } = useParams(); return <Courses key={courseId || 'all'} />; };
 // Old sub-umbrella links: each sub-umbrella is now a Private umbrella with the same id.
 const OldSubRoute = () => { const { subCourseId } = useParams(); return <Navigate to={'/courses/' + subCourseId} replace />; };
@@ -107,8 +117,10 @@ const App = () => {
           <Route path="/sso-login" element={<SSOHandler />} />
           
           {/* Protected Routes (Wrapped in the Global Dashboard Layout) */}
+          <Route path="/my-courses" element={<ProtectedRoute><InstructorOnly><MyCourses /></InstructorOnly></ProtectedRoute>} />
+          <Route path="/my-courses/:cycleId" element={<ProtectedRoute><InstructorOnly><MyCourses /></InstructorOnly></ProtectedRoute>} />
           <Route element={<ProtectedRoute>
-                <NamesProvider><DashboardLayout /></NamesProvider>
+                <StaffOnly><NamesProvider><DashboardLayout /></NamesProvider></StaffOnly>
               </ProtectedRoute>}>
             <Route path="/" element={<Home />} />
             <Route path="/register-user" element={<Navigate to="/users" replace state={{ add: true }} />} />

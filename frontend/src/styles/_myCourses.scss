@@ -1,0 +1,228 @@
+// Instructor accounts: "My courses" and today's attendance. Designed for phones first (one column, large tap
+// targets, sticky header and summary); on wider screens it stays a centred column.
+$ease: cubic-bezier(.22, 1, .36, 1);
+.my-shell { min-height: 100vh; min-height: 100dvh; background: #f3f5fa; color: #1d2c48; font-size: 15px; -webkit-tap-highlight-color: transparent; }
+.my-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top));
+  background: #1d2c48; color: #fff; box-shadow: 0 2px 10px #0f1a3326;
+}
+.my-brand { font-weight: 800; letter-spacing: .08em; font-size: 16px; small { margin-left: 8px; font-weight: 650; letter-spacing: .3em; font-size: 10px; text-transform: uppercase; color: #c9d4ef;
+    background: linear-gradient(90deg, #f1d36b, #b6c9ff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; } }
+.my-back { display: grid; place-items: center; width: 40px; height: 40px; margin-left: -8px; border-radius: 12px; color: #fff; transition: background-color .2s ease; &:active { background: #ffffff1f; } }
+.my-who { flex: 1; min-width: 0; text-align: right; display: flex; flex-direction: column; line-height: 1.2;
+  strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  small { font-size: 11px; color: #c9d4ef; }
+}
+.my-signout { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: #ffffff14; color: #fff; cursor: pointer; transition: background-color .2s ease; &:active { background: #ffffff2b; } }
+.my-main { max-width: 680px; margin: 0 auto; padding: 16px 16px calc(96px + env(safe-area-inset-bottom)); overflow-x: clip; }
+.my-title { font-size: 22px; font-weight: 800; margin: 4px 0 14px; letter-spacing: -.01em; }
+.my-muted { color: #6b7b95; padding: 18px 2px; }
+.my-error { color: #b42335; background: #fff0f2; border: 1px solid #f6cbd3; border-radius: 12px; padding: 14px; }
+
+// Page and panel transitions: pages slide in a little and fade; lists rise in one after another.
+.my-page { animation: my-page-in .34s $ease both; &.from-right { animation-name: my-page-in-right; } }
+@keyframes my-page-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes my-page-in-right { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+.my-tab-panel { animation: my-page-in .28s $ease both; }
+.my-list > li, .my-students > li { animation: my-rise .36s $ease both; animation-delay: calc(var(--i, 0) * 35ms); }
+@keyframes my-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+// Loading placeholders hold the space so nothing jumps when the data arrives.
+.my-skeleton { display: flex; flex-direction: column; gap: 12px;
+  span { display: block; height: 168px; border-radius: 16px; background: linear-gradient(100deg, #e8ecf4 30%, #f3f5fa 50%, #e8ecf4 70%) 0 0 / 300% 100%; animation: my-shimmer 1.3s linear infinite; }
+  &.is-course span:first-child { height: 230px; } &.is-course span { height: 84px; }
+}
+@keyframes my-shimmer { to { background-position: -150% 0; } }
+
+// Active / Completed, with a highlight that glides between them
+.my-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 14px; background: #e3e8f2; margin-bottom: 16px;
+  button { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 0; border-radius: 11px; background: transparent; color: #5d6f8c; font-size: 15px; font-weight: 700; cursor: pointer; transition: color .25s ease;
+    span { min-width: 24px; padding: 1px 7px; border-radius: 999px; background: #ffffff99; font-size: 12px; transition: background-color .25s ease, color .25s ease; }
+    &.active { color: #1d2c48; span { background: #eef2ff; color: #3d55d4; } }
+  }
+}
+.my-tabs-glide { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 11px; background: #fff; box-shadow: 0 1px 4px #1d2c4824; transition: transform .35s $ease; }
+.my-tabs[data-active='completed'] .my-tabs-glide { transform: translateX(100%); }
+.my-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 48px 16px; color: #6b7b95; text-align: center; svg { color: #9aa8c0; } }
+
+
+.my-today { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 10px; font-size: 12.5px; font-weight: 700;
+  &.is-none { background: #fff4e0; color: #8a4a00; }
+  &.is-partial { background: #eef2ff; color: #34479b; }
+  &.is-done { background: #e6f6f1; color: #0d6b5b; }
+}
+
+.my-today-banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: #1d2c48; color: #fff; margin-bottom: 12px;
+  svg { flex-shrink: 0; margin-top: 2px; color: #a9bbf5; }
+  strong { display: block; font-size: 15px; }
+  small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.45; color: #c9d4ef; }
+}
+.my-students { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px;
+  > li { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 16px; background: #fff; border: 1px solid #e1e7f0; box-shadow: 0 1px 2px #1d2c480d; }
+}
+.my-student { min-width: 0; display: flex; flex-direction: column; gap: 3px;
+  strong { font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+  small { color: #6b7b95; font-size: 12.5px; }
+  .my-phone { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+}
+.my-note { display: flex; gap: 5px; align-items: flex-start; margin: 4px 0 0; padding: 6px 8px; border-radius: 8px; background: #fff7df; color: #6d4c00; font-size: 12.5px; line-height: 1.4; animation: my-rise .25s $ease both; svg { flex-shrink: 0; margin-top: 2px; } }
+.my-window { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: #3d55d4 !important; animation: my-rise .25s $ease both; &.is-locked { color: #7a89a3 !important; } }
+.my-marks { display: flex; gap: 8px; align-items: stretch; }
+
+// Present / Absent: one control with a highlight that glides to the chosen side.
+.my-switch { position: relative; flex: 1; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 14px; background: #f1f4f9; border: 1px solid #e3e8f2;
+  button { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; border: 0; border-radius: 11px; background: transparent; color: #6b7b95; font-size: 15px; font-weight: 700; cursor: pointer; transition: color .25s ease, transform .12s ease;
+    &:active:not(:disabled) { transform: scale(.96); }
+    &:disabled { cursor: not-allowed; }
+  }
+  &.is-present button:first-child { color: #0d6b5b; }
+  &.is-absent button:last-child { color: #a8402a; }
+  &:has(button:disabled) { opacity: .75; }
+}
+.my-switch-glide { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 11px; background: #fff; box-shadow: 0 1px 4px #1d2c4824; opacity: 0; transform: scale(.92);
+  transition: transform .35s $ease, opacity .2s ease, background-color .3s ease, box-shadow .3s ease;
+}
+.my-switch.is-present .my-switch-glide { opacity: 1; transform: none; background: #e3f5ef; box-shadow: inset 0 0 0 1.5px #9fd9c7, 0 1px 4px #0d6b5b1f; }
+.my-switch.is-absent .my-switch-glide { opacity: 1; transform: translateX(100%); background: #fdeee9; box-shadow: inset 0 0 0 1.5px #f2bcab, 0 1px 4px #a8402a1f; }
+.my-note-btn { display: grid; place-items: center; width: 52px; flex-shrink: 0; border: 1px solid #e3e8f2; border-radius: 14px; background: #f1f4f9; color: #5d6f8c; cursor: pointer; transition: background-color .2s ease, color .2s ease, transform .12s ease;
+  &.has-note { background: #fff7df; border-color: #f3df9f; color: #8a6200; }
+  &:active:not(:disabled) { transform: scale(.94); }
+  &:disabled { opacity: .4; cursor: not-allowed; }
+}
+@media (min-width: 560px) {
+  .my-students > li { flex-direction: row; align-items: center; }
+  .my-student { flex: 1; }
+  .my-marks { flex-shrink: 0; .my-switch { flex: none; width: 250px; } }
+}
+.my-summary { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; justify-content: center; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #ffffffeb; backdrop-filter: blur(8px); border-top: 1px solid #e1e7f0;
+  span { display: inline-flex; align-items: center; gap: 5px; padding: 7px 11px; border-radius: 999px; background: #f1f4f9; color: #4f6282; font-size: 13px; font-weight: 700; white-space: nowrap; transition: background-color .25s ease; }
+  .is-present { background: #e3f5ef; color: #0d6b5b; } .is-absent { background: #fdeee9; color: #a8402a; }
+}
+.my-finished { padding: 12px 14px; border-radius: 12px; background: #eef2ff; color: #34479b; font-size: 14px; }
+
+// Previous days, opening smoothly
+.my-history { margin-top: 22px; h2 { font-size: 17px; font-weight: 800; margin: 0 0 10px; } }
+.my-day { border-radius: 14px; background: #fff; border: 1px solid #e1e7f0; margin-bottom: 8px; overflow: hidden;
+  > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 0 14px; border: 0; background: none; color: inherit; font-size: 15px; font-weight: 600; cursor: pointer; text-align: left;
+    > span:first-child { flex: 1; } svg { color: #9aa8c0; transition: transform .3s $ease; }
+  }
+  &.is-open > button svg { transform: rotate(180deg); }
+  ul { list-style: none; margin: 0; padding: 0 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+  li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; small { display: block; color: #6d4c00; font-size: 12.5px; margin-top: 2px; } }
+}
+.my-day-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s $ease; > div { overflow: hidden; } }
+.my-day.is-open .my-day-body { grid-template-rows: 1fr; }
+.my-day-count { font-size: 12.5px; color: #6b7b95; b { font-weight: 700; } b.is-present { color: #0d6b5b; } b.is-absent { color: #a8402a; } }
+.my-dot-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; flex-shrink: 0; &.is-present { background: #e3f5ef; color: #0d6b5b; } &.is-absent { background: #fdeee9; color: #a8402a; } }
+
+// Note bottom sheet
+.my-sheet-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: #0f1a3366; animation: my-fade .2s ease both; }
+@keyframes my-fade { from { opacity: 0; } to { opacity: 1; } }
+.my-sheet { width: 100%; max-width: 560px; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: #fff; box-shadow: 0 -8px 30px #0f1a3333; animation: my-sheet-up .32s $ease both;
+  h2 { font-size: 18px; font-weight: 800; margin: 0; }
+  p { margin: 4px 0 12px; color: #4f6282; }
+  textarea { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 12px; border: 1px solid #cfd8e6; font: inherit; font-size: 16px; resize: vertical; &:focus { outline: none; border-color: #4c65eb; box-shadow: 0 0 0 3px #c9d7fb; } }
+}
+@keyframes my-sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.my-sheet-actions { display: flex; gap: 10px; margin-top: 12px; button { flex: 1; min-height: 48px; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; } }
+.my-btn-ghost { border: 1px solid #cfd8e6; background: #fff; color: #1d2c48; }
+.my-btn-primary { border: 0; background: #4c65eb; color: #fff; &:disabled { opacity: .7; } }
+@media (min-width: 720px) { .my-main { padding-top: 24px; } .my-sheet { border-radius: 20px; margin-bottom: 24px; } .my-sheet-backdrop { align-items: center; } }
+// Names mix Arabic and English: keep every name lined up on the left instead of each following its own script.
+.my-student strong, .my-student small, .my-note, .my-day li span, .my-sheet p { text-align: left; }
+@media (prefers-reduced-motion: reduce) {
+  .my-page, .my-tab-panel, .my-list > li, .my-students > li, .my-note, .my-window, .my-sheet, .my-sheet-backdrop { animation: none; }
+  .my-tabs-glide, .my-switch-glide, .my-day-body { transition: none; }
+}
+
+// The whole student card shows its state: not marked yet (white, dashed outline), present (soft teal) or absent
+// (soft coral), with a label next to the name. Colours fade in when the mark changes.
+.my-students > li { transition: background-color .35s ease, border-color .35s ease, box-shadow .35s ease;
+  &.is-none { background: #fff; border: 1.5px dashed #cdd6e4; box-shadow: none; }
+  &.is-present { background: linear-gradient(180deg, #effaf6, #e6f6f0); border: 1.5px solid #b5e2d3; box-shadow: 0 2px 10px #0d6b5b14; }
+  &.is-absent { background: linear-gradient(180deg, #fff6f2, #fdeee8); border: 1.5px solid #f3c9bb; box-shadow: 0 2px 10px #a8402a14; }
+  &.is-present .my-switch, &.is-absent .my-switch { background: #ffffffa6; border-color: transparent; }
+  &.is-present .my-note-btn:not(.has-note), &.is-absent .my-note-btn:not(.has-note) { background: #ffffffa6; border-color: transparent; }
+  &.is-present .my-student strong { color: #0b4f44; }
+  &.is-absent .my-student strong { color: #7a2e1d; }
+}
+.my-student-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.my-state { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; transition: background-color .3s ease, color .3s ease;
+  .is-none & { background: #eef1f6; color: #6b7b95; }
+  .is-present & { background: #0d7a68; color: #fff; }
+  .is-absent & { background: #c4513a; color: #fff; }
+}
+@media (prefers-reduced-motion: reduce) { .my-students > li, .my-state { transition: none; } }
+
+// ---- Course card (list and course page) ----
+// A dark header holds the name and tags so every course stands apart; the white body holds the facts in a calm
+// 2 x 2 grid (small coloured icon, tiny label, value). Spacing follows an 8px rhythm.
+.my-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.my-card { display: block; border-radius: 18px; overflow: hidden; background: #fff; color: inherit; text-decoration: none;
+  box-shadow: 0 1px 2px #0f1a3314, 0 6px 18px #0f1a3312; transition: transform .2s $ease, box-shadow .2s ease;
+  &:not(.is-static):active { transform: scale(.985); box-shadow: 0 1px 2px #0f1a3314; }
+}
+.my-card-top { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: linear-gradient(135deg, #1d2c48, #2a3d63); color: #fff; }
+.my-card-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  h1, h2 { margin: 0; font-size: 17px; font-weight: 800; line-height: 1.3; letter-spacing: -.01em; color: #fff; }
+  svg { flex-shrink: 0; margin-top: 1px; color: #a9b8d8; }
+}
+.is-static .my-card-title h1 { font-size: 19px; }
+.my-tags { display: flex; flex-wrap: wrap; gap: 6px;
+  span { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+}
+.my-branch { color: #fff; background: var(--branch-color); box-shadow: inset 0 0 0 1px #ffffff2e; }
+.my-kind, .my-umbrella { color: #dbe3f5; background: #ffffff1a; box-shadow: inset 0 0 0 1px #ffffff24; }
+.my-kind.is-group { color: #a7f0d6; } .my-kind.is-private { color: #d6c6ff; }
+.my-card-body { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+.my-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+.my-fact { display: flex; align-items: flex-start; gap: 9px; min-width: 0;
+  > svg { flex-shrink: 0; margin-top: 2px; color: var(--fact); }
+  > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  small { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #8a98ae; }
+  b { font-size: 14px; font-weight: 600; color: #1d2c48; line-height: 1.35; overflow-wrap: anywhere; }
+  &.tone-blue { --fact: #3d5ad8; } &.tone-violet { --fact: #7349db; } &.tone-amber { --fact: #c47a0a; } &.tone-teal { --fact: #0d8a75; }
+}
+.my-card-body .my-today { margin-top: 2px; }
+.my-course-head { margin-bottom: 16px; }
+
+// ---- Student card ----
+// Two parts like the course card: the student (badge, name, phone, status) on white, then a control bar along the
+// bottom. The state colours the badge and the bar; a shadow and space between cards keep each student separate.
+.my-students { gap: 14px;
+  > li { flex-direction: column !important; align-items: stretch !important; gap: 0; padding: 0; overflow: hidden; border-radius: 18px; background: #fff;
+    border: 1px solid #dfe5ef !important; box-shadow: 0 1px 2px #0f1a3312, 0 5px 16px #0f1a3310 !important;
+    transition: border-color .3s ease, box-shadow .3s ease;
+    &.is-none { border-style: solid; }
+    &.is-present { background: #fff; border-color: #a8dcc9 !important; }
+    &.is-absent { background: #fff; border-color: #f0c3b4 !important; }
+    &.is-present .my-student strong, &.is-absent .my-student strong { color: #1d2c48; }
+  }
+}
+.my-student-main { display: flex; align-items: flex-start; gap: 12px; padding: 14px 14px 12px; }
+.my-student-main .my-student { flex: 1; }
+.my-avatar { display: grid; place-items: center; width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; font-size: 15px; font-weight: 800; line-height: 1;
+  background: #e8ecf4; color: #4f6282; transition: background-color .3s ease, color .3s ease;
+  .is-present & { background: #0d7a68; color: #fff; }
+  .is-absent & { background: #c4513a; color: #fff; }
+}
+.my-students > li .my-marks { display: flex; gap: 8px; padding: 10px 12px; background: #f5f7fb; border-top: 1px solid #e6ebf3; transition: background-color .3s ease, border-color .3s ease;
+  .my-switch, .my-note-btn:not(.has-note) { background: #fff; }
+}
+.my-students > li.is-present .my-marks { background: #ebf7f2; border-top-color: #cdebe0; }
+.my-students > li.is-absent .my-marks { background: #fdf1ec; border-top-color: #f6d6cb; }
+.my-students > li.is-present .my-switch, .my-students > li.is-absent .my-switch { border-color: transparent; }
+@media (min-width: 560px) { .my-students > li .my-marks .my-switch { flex: 1; width: auto; } }
+@media (prefers-reduced-motion: reduce) { .my-avatar, .my-students > li .my-marks { transition: none; } }
+// Waiting marks (no connection yet) and the change-password sheet.
+.my-window.is-waiting { color: #a35a00 !important; svg { animation: my-spin 1.2s linear infinite; } }
+@keyframes my-spin { to { transform: rotate(360deg); } }
+.my-top .my-signout + .my-signout { margin-left: -4px; }
+.my-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 13px; font-weight: 600; color: #4f6282;
+  input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 12px; border-radius: 12px; border: 1px solid #cfd8e6; font: inherit; font-size: 16px; color: #1d2c48; &:focus { outline: none; border-color: #4c65eb; box-shadow: 0 0 0 3px #c9d7fb; } }
+}
+.my-sheet .my-error { margin: 0 0 8px; font-size: 13.5px; }
+// Completed courses: "Course completed" or "Your part ended on …" (hours closed early; read-only for them).
+.my-ended { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 10px; font-size: 12.5px; font-weight: 700;
+  &.is-done { background: #e6f6f1; color: #0d6b5b; }
+  &.is-yours { background: #f1f4f9; color: #4f6282; }
+}
+.my-finished { display: flex; gap: 8px; align-items: flex-start; svg { flex-shrink: 0; margin-top: 2px; } }

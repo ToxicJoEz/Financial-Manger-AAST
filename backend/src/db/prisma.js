@@ -99,7 +99,14 @@ export function atomic(handler, { timeout = 20000 } = {}) {
       response = { status: buffered.statusCode, body };
       return buffered;
     };
+    // Serializable transactions can be cancelled when two requests touch the same rows at once (Postgres asks to
+    // retry). Nothing is saved from a cancelled run, so it is simply run again, up to 3 times.
+    const serializationFailure = error => error?.code === 'P2034' || /could not serialize|write conflict|deadlock/i.test(String(error?.message || ''));
     try {
+      for (let attempt = 1; ; attempt++) {
+        response = undefined;
+        buffered.statusCode = res.statusCode || 200;
+        try {
       await base.$transaction(
         tx =>
           mutationContext.run({ tx, actor: req.user?.username }, async () => {
@@ -116,6 +123,12 @@ export function atomic(handler, { timeout = 20000 } = {}) {
           }),
         { maxWait: 10000, timeout, isolationLevel: 'Serializable' }
       );
+          break;
+        } catch (error) {
+          if (attempt >= 3 || !serializationFailure(error)) throw error;
+          await new Promise(resolve => setTimeout(resolve, 15 + Math.random() * 60));
+        }
+      }
       if (audit) audit.persisted = true;
       res.status(response.status).json(response.body);
     } catch (error) {

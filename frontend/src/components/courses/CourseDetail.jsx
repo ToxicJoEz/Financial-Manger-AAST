@@ -6,6 +6,7 @@ import ApprovalBadge from '../ApprovalBadge';
 import RemovedEnrollments from '../RemovedEnrollments';
 import { classTimeLabel } from '../CycleScheduleFields';
 import StudentTuitionRow from '../StudentTuitionRow';
+import CycleAttendance from './AttendanceGrid';
 import { useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
@@ -150,11 +151,13 @@ export function CourseDetail({
 
           </button>
 
+          <button type="button" className={activeTab === 'attendance' ? 'active' : ''} onClick={() => setActiveTab('attendance')}>Attendance</button>
+
         </div>
 
 
 
-        {activeTab === "employees" ? <div className="teaching-team">
+        <div key={activeTab} className="detail-fade">{activeTab === 'attendance' ? <CycleAttendance cycleId={course.id} /> : activeTab === "employees" ? <div className="teaching-team">
 
             {course.instructors.map(ci => {
               const open = !readOnly && !course.isFinished && !course.archivedAt;
@@ -308,7 +311,7 @@ export function CourseDetail({
               </div>}
               {payroll&&!studentsReadOnly&&<RemovedEnrollments courseId={course.id} refreshKey={(course.enrollments||[]).map(row=>row.id).join(',')} onSaved={onPaymentsChanged}/>}
 
-          </div>}
+          </div>}</div>
 
       </section>
 

@@ -8,16 +8,20 @@
 .aast-app-brand-logo { display:block; width:72px; height:52px; object-fit:contain; }
 .aast-app-brand-wordmark { display:flex; flex-direction:column; align-items:flex-end; gap:5px; font-family:var(--font-sans); }
 .aast-app-brand-wordmark>strong { font-size:27px; line-height:1; font-weight:800; letter-spacing:2px; }
-.aast-app-brand-wordmark>span { color:var(--aast-brand-accent); font-family:'Libre Baskerville',Georgia,serif; font-size:10px; line-height:1; font-weight:700; text-transform:uppercase; letter-spacing:1.8px; }
+/* The application name under AAST: the app's own geometric sans in wide-spaced capitals, tinted gold to blue. */
+.aast-app-brand-wordmark>span { font-family:var(--font-sans); font-size:10.5px; line-height:1.1; font-weight:650; text-transform:uppercase; letter-spacing:.34em; margin-right:-.34em;
+  color:var(--aast-brand-accent); background:var(--aast-brand-name-tint); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+:root { --aast-brand-name-tint:linear-gradient(90deg,#9a7414,#3459cb); }
+.aast-app-brand--inverse { --aast-brand-name-tint:linear-gradient(90deg,#f1d36b,#b6c9ff); }
 .workspace-login>header .aast-app-brand-logo,.signin-brand .aast-app-brand-logo { width:92px; height:66px; }
 .workspace-login>header .aast-app-brand-wordmark>strong,.signin-brand .aast-app-brand-wordmark>strong { font-size:33px; }
-.workspace-login>header .aast-app-brand-wordmark>span,.signin-brand .aast-app-brand-wordmark>span { font-size:12px; letter-spacing:2px; }
+.workspace-login>header .aast-app-brand-wordmark>span,.signin-brand .aast-app-brand-wordmark>span { font-size:12px; letter-spacing:.36em; margin-right:-.36em; }
 @media(max-width:600px) {
   .aast-app-brand { gap:9px; }
   .aast-app-brand-logo { width:64px; height:46px; }
   .aast-app-brand-wordmark>strong { font-size:25px; letter-spacing:1.5px; }
   .workspace-login>header .aast-app-brand-logo,.signin-brand .aast-app-brand-logo { width:76px; height:54px; }
   .workspace-login>header .aast-app-brand-wordmark>strong,.signin-brand .aast-app-brand-wordmark>strong { font-size:29px; }
-  .workspace-login>header .aast-app-brand-wordmark>span,.signin-brand .aast-app-brand-wordmark>span { font-size:11px; letter-spacing:1.8px; }
+  .workspace-login>header .aast-app-brand-wordmark>span,.signin-brand .aast-app-brand-wordmark>span { font-size:11px; letter-spacing:.34em; margin-right:-.34em; }
 }
-@media print { .aast-app-brand { --aast-brand-title:#000; --aast-brand-accent:#000; } }
+@media print { .aast-app-brand { --aast-brand-title:#000; --aast-brand-accent:#000; } .aast-app-brand-wordmark>span { background:none; -webkit-text-fill-color:currentColor; } }
