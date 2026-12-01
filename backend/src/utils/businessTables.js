@@ -2,6 +2,8 @@
 // "User" (accounts) and "SystemLog" (the append-only activity log) are deliberately not listed.
 export const BUSINESS_TABLES = [
   'Attendance',
+  'FinalTestScore',
+  'FinalTest',
   'MoneyCheck',
   'PaymentEntry',
   'BookPayment',

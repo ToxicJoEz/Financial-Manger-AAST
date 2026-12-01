@@ -7,6 +7,7 @@ import RemovedEnrollments from '../RemovedEnrollments';
 import { classTimeLabel } from '../CycleScheduleFields';
 import StudentTuitionRow from '../StudentTuitionRow';
 import CycleAttendance from './AttendanceGrid';
+import FinalTestPanel from './FinalTestPanel';
 import { useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
@@ -153,11 +154,13 @@ export function CourseDetail({
 
           <button type="button" className={activeTab === 'attendance' ? 'active' : ''} onClick={() => setActiveTab('attendance')}>Attendance</button>
 
+          <button type="button" className={activeTab === 'test' ? 'active' : ''} onClick={() => setActiveTab('test')}>Final test</button>
+
         </div>
 
 
 
-        <div key={activeTab} className="detail-fade">{activeTab === 'attendance' ? <CycleAttendance cycleId={course.id} /> : activeTab === "employees" ? <div className="teaching-team">
+        <div key={activeTab} className="detail-fade">{activeTab === 'test' ? <FinalTestPanel cycleId={course.id} /> : activeTab === 'attendance' ? <CycleAttendance cycleId={course.id} /> : activeTab === "employees" ? <div className="teaching-team">
 
             {course.instructors.map(ci => {
               const open = !readOnly && !course.isFinished && !course.archivedAt;

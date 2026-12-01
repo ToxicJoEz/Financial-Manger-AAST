@@ -100,3 +100,6 @@ test('Placement tests: testers record results for their branches; students are p
 
 test('Attendance: instructors take today’s attendance on their own courses; managers see and correct any day', () =>
   fixture('attendanceWorkflow.js'));
+
+test('Final tests: instructors set the maximum and scores, submit to lock; managers edit and unlock; all logged', () =>
+  fixture('finalTestWorkflow.js'));

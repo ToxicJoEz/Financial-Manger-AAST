@@ -321,7 +321,10 @@ export const getStudentDetails = async (req, res, next) => {
     const marks = await prisma.attendance.groupBy({ by: ['courseId', 'present'], where: { studentId: student.id }, _count: true });
     const attendance = {};
     for (const m of marks) (attendance[m.courseId] ||= { present: 0, absent: 0 })[m.present ? 'present' : 'absent'] += m._count;
-    res.json({ student, enrollments: enrichedEnrollments.map(e => ({ ...e, attendance: attendance[e.courseId] || null })), placementTests });
+    // The final test result in each cycle: the score out of the test's maximum, or absent.
+    const results = await prisma.finalTestScore.findMany({ where: { studentId: student.id }, select: { courseId: true, score: true, absent: true, course: { select: { finalTest: { select: { maxScore: true } } } } } });
+    const finalTests = Object.fromEntries(results.map(r => [r.courseId, { score: r.score, absent: r.absent, maxScore: r.course?.finalTest?.maxScore ?? null }]));
+    res.json({ student, enrollments: enrichedEnrollments.map(e => ({ ...e, attendance: attendance[e.courseId] || null, finalTest: finalTests[e.courseId] || null })), placementTests });
   } catch (error) {
     next(error);
   }

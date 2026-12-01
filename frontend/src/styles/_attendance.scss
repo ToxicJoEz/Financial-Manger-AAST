@@ -75,3 +75,24 @@
 .team-avatar.is-instructor { background: #e3f5ef; color: #0d6b5b; }
 .instructor-branches { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; span { padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; color: color-mix(in srgb, var(--branch-color) 82%, #10213d); background: color-mix(in srgb, var(--branch-color) 9%, #fff); } }
 .instructor-accounts-empty { padding: 16px; }
+
+// ---- Final test (cycle details) ----
+.final-test { display: flex; flex-direction: column; gap: 14px; }
+.final-test-retry { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.final-test-head { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border: 1px solid #e1e7f0; border-radius: 12px; background: #fbfcfe; }
+.final-test-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  > svg { color: #3d55d4; flex-shrink: 0; }
+  > div { flex: 1; min-width: 200px; strong { display: block; color: #1d2c48; font-size: 14px; } small { color: #6b7b95; font-size: 12px; } }
+}
+.final-test-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; color: #5d6f8c;
+  label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; input { width: 100px; } }
+  b { color: #1d2c48; }
+}
+.final-test-table { td { vertical-align: middle; } td small { display: inline; margin-left: 4px; color: #8a98ae; }
+  tr.is-absent td { background: #fffaf7; }
+  input[type='checkbox'] { width: 18px; height: 18px; }
+}
+.final-test-score { display: inline-flex; align-items: center; gap: 6px; input { width: 90px; } }
+.final-test-note { min-width: 180px; }
+.final-test-absent { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: #fdeee9; color: #a8402a; font-weight: 700; font-size: 12px; }
+.final-test-note-text { color: #5d6f8c; font-size: 12.5px; }

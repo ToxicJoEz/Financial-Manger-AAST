@@ -200,6 +200,8 @@ model Cycle {
 
   instructors  CourseInstructor[]
   attendance   Attendance[]
+  finalTest       FinalTest?
+  finalTestScores FinalTestScore[]
   pendingAssignments PendingAssignment[]
   retainedIncome RetainedEnrollmentIncome[]
   enrollments  Enrollment[]
@@ -287,6 +289,7 @@ model Student {
   enrollments        Enrollment[]
   placementTests     PlacementTest[]
   attendance         Attendance[]
+  finalTestScores    FinalTestScore[]
 }
 
 // A placement test result entered by the testing office: the score and the level they recommend. The student is
@@ -533,4 +536,37 @@ model Branch {
   deletedAt DateTime?
   deletedBy String?
   createdAt DateTime  @default(now())
+}
+
+// A cycle's one final test: its maximum score (set by the instructor, changeable by them until they submit, and by
+// admins and the main mod at any time) and whether the instructor has submitted the results (locked for them then).
+model FinalTest {
+  id          String    @id @default(uuid())
+  courseId    String    @unique
+  course      Cycle     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  maxScore    Float?
+  submittedAt DateTime?
+  submittedBy String?
+  updatedBy   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// One student's final test result in a cycle: a score out of the test's maximum, or absent, with an optional note.
+model FinalTestScore {
+  id        String   @id @default(uuid())
+  courseId  String
+  course    Cycle    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  score     Float?
+  absent    Boolean  @default(false)
+  note      String?
+  enteredBy String
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([courseId, studentId])
+  @@index([studentId])
 }

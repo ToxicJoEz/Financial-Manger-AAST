@@ -38,11 +38,13 @@ try {
     Where-Object { Test-Path $_ } | Select-Object -First 1
   if (-not $cloudflared) { $cloudflared = (Get-Command cloudflared -ErrorAction SilentlyContinue).Source }
   if (-not $cloudflared) { throw "Cloudflare's tunnel tool is not installed. Install it once with: winget install --id Cloudflare.cloudflared" }
-  # A phone preview left running from a window closed with X: clear it (port 4175 and its tunnel are only ours).
-  if (Test-Port 4175) {
+  # A phone preview left running from a window closed with X: clear it (port 4175 and its tunnels are only ours).
+  # Old tunnels are closed even when the app itself is gone, so no old link keeps pointing at this computer.
+  $oldTunnels = @(Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'localhost:4175' })
+  if ((Test-Port 4175) -or $oldTunnels.Count) {
     Write-Host 'Closing a phone preview that was left running...'
     Stop-Port 4175
-    Get-Process cloudflared -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    $oldTunnels | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Seconds 1
   }
   # Our own leftover app server is restarted so it runs the current code; start_app.bat's server is reused.
@@ -83,7 +85,11 @@ try {
   for ($i = 0; $i -lt 60 -and -not $link; $i++) {
     Start-Sleep -Seconds 1
     if (Test-Path $log) { $link = [regex]::Match((Get-Content $log -Raw), 'https://[a-z0-9-]+\.trycloudflare\.com').Value }
-    if ($tunnel.HasExited) { throw 'The tunnel stopped. Check your internet connection and try again.' }
+    if ($tunnel.HasExited) {
+      $why = if (Test-Path $log) { Get-Content $log -Raw } else { '' }
+      if ($why -match 'failed to request quick Tunnel') { throw "Cloudflare's free link service is not answering right now (this is on their side, not the app). Wait a few minutes and run phone_preview.bat again. A VPN can also block it: try with it on or off." }
+      throw 'The tunnel stopped. Check your internet connection and try again.'
+    }
   }
   if (-not $link) { throw 'The tunnel did not give a link in time. Try again.' }
   try { Set-Clipboard $link } catch { }

@@ -1,3 +1,4 @@
+import { getCycleTest, saveCycleTest, reopenCycleTest } from '../controllers/finalTestController.js';
 import { getCycleAttendance, setCycleAttendance } from '../controllers/attendanceController.js';
 import { getRemovedEnrollments, adjustRemovedEnrollment } from '../controllers/removedEnrollmentController.js';
 import {
@@ -50,6 +51,10 @@ router.param('id', cycleInBranch);
 // Attendance: everyone who can see the cycle sees it; admins and the main mod correct any day.
 router.get('/:id/attendance', getCycleAttendance);
 router.put('/:id/attendance', managersOnly('correct attendance'), setCycleAttendance);
+// Final test: everyone who can see the cycle sees it; admins and the main mod change it or unlock it.
+router.get('/:id/test', getCycleTest);
+router.put('/:id/test', managersOnly('change final test results'), saveCycleTest);
+router.post('/:id/test/reopen', managersOnly('unlock final test results'), reopenCycleTest);
 router.get('/:id/removed-enrollments', modOrAbove, getRemovedEnrollments);
 router.post(
   '/:id/removed-enrollments/:removalId/adjust',
