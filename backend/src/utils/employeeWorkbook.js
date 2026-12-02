@@ -145,13 +145,11 @@ export function suggestEmployeeBranches(value) {
     القريةالذكيه: ['SMART'],
     smart: ['SMART'],
     smartvillage: ['SMART'],
-    اونلاين: ['ONLINE'],
-    online: ['ONLINE'],
     الدقي: ['DOKKI'],
     دقي: ['DOKKI'],
     dokki: ['DOKKI'],
     doki: ['DOKKI']
   };
-  // Only branches that are still open (Online is a tag on cycles now, not a branch).
+  // Only branches that are still open (Online is a tag, not a branch).
   return Object.hasOwn(aliases, text) ? aliases[text].filter(code => EMPLOYEE_BRANCHES.includes(code)) : [];
 }

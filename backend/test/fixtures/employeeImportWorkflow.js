@@ -35,7 +35,7 @@ async function workbook(rows) {
   });
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
-async function preview(buffer, branch = 'ONLINE', auth = token) {
+async function preview(buffer, branch = 'DOKKI', auth = token) {
   const response = await fetch(base + '/employees/import/preview' + (branch == null ? '' : '?branch=' + branch), {
     method: 'POST',
     headers: { 'Content-Type': 'application/octet-stream', Authorization: 'Bearer ' + auth },
@@ -56,7 +56,7 @@ try {
     ['  جو   أحمد  ', '000123'],
     ['سارة محمد', '٠٠٠١٢٤']
   ]);
-  assert.equal((await preview(buffer, 'ONLINE', junior)).status, 403);
+  assert.equal((await preview(buffer, 'DOKKI', junior)).status, 403);
   assert.equal((await req('/employees/import/commit', {}, junior)).status, 403);
   assert.equal((await preview(buffer, 'UNKNOWN')).status, 400);
   let p = ok(await preview(buffer));
@@ -71,11 +71,11 @@ try {
   assert(p.rows.every(r => r.action === 'ADD_BRANCH'));
   await prisma.instructor.update({ where: { employeeId: '000123' }, data: { mobile: '01012345678' } });
   assert.equal((await commit(p)).status, 409);
-  assert.equal((await prisma.instructor.findUnique({ where: { employeeId: '000124' } })).branches, 'ONLINE');
+  assert.equal((await prisma.instructor.findUnique({ where: { employeeId: '000124' } })).branches, 'DOKKI');
   p = ok(await preview(buffer, 'MIAMI'));
   assert.equal(ok(await commit(p)).updated, 2);
   const joe = await prisma.instructor.findUnique({ where: { employeeId: '000123' } });
-  assert.equal(joe.branches, 'ONLINE,MIAMI');
+  assert.equal(joe.branches, 'DOKKI,MIAMI');
   assert.equal(joe.mobile, '01012345678');
   const multi = ok(await preview(buffer, 'MIAMI,SMART,FOUAD'));
   assert.deepEqual(multi.branches, ['MIAMI', 'SMART', 'FOUAD']);
@@ -85,7 +85,7 @@ try {
   assert.equal(merged.updated, 2);
   assert.equal(merged.membershipsAdded, 4);
   const mergedJoe = await prisma.instructor.findUnique({ where: { employeeId: '000123' } });
-  assert.equal(mergedJoe.branches, 'ONLINE,MIAMI,SMART,FOUAD');
+  assert.equal(mergedJoe.branches, 'DOKKI,MIAMI,SMART,FOUAD');
   assert.equal(mergedJoe.mobile, '01012345678');
   assert(ok(await preview(buffer, 'FOUAD,MIAMI')).rows.every(r => r.action === 'ERROR'));
   const multiNew = ok(await preview(await workbook([['موظف متعدد الفروع', 'MULTI-001']]), 'ASWAN,PORT-SAID,ASWAN'));
@@ -207,7 +207,7 @@ try {
     ...automatic.branchMappings,
     اسكندرية: ['FOUAD'],
     '': ['MIAMI', 'PORT-SAID'],
-    فرعجديد: ['ONLINE']
+    فرعجديد: ['DOKKI']
   };
   assert.equal(
     (
@@ -235,7 +235,7 @@ try {
   for (const [employeeId, branches] of [
     ['SHEETS-1', 'FOUAD,ASWAN'],
     ['SHEETS-2', 'MIAMI,PORT-SAID'],
-    ['SHEETS-3', 'ONLINE'],
+    ['SHEETS-3', 'DOKKI'],
     ['SHEETS-4', 'SMART']
   ])
     assert.equal((await prisma.instructor.findUnique({ where: { employeeId } })).branches, branches);

@@ -121,10 +121,10 @@ try {
   assert.deepEqual(
     ok(
       await req('/courses/course-ket/branches', 'PUT', {
-        branches: ['ASWAN', 'MIAMI', 'FOUAD', 'PORT-SAID', 'SMART', 'ONLINE']
+        branches: ['ASWAN', 'MIAMI', 'FOUAD', 'PORT-SAID', 'SMART', 'DOKKI']
       })
     ).allowedBranches,
-    ['MIAMI', 'FOUAD', 'PORT-SAID', 'ASWAN', 'SMART', 'ONLINE']
+    ['MIAMI', 'FOUAD', 'PORT-SAID', 'ASWAN', 'SMART', 'DOKKI']
   );
   // Two people creating the same level, branch and month at once: one may be asked to retry; never a duplicate.
   const race = await Promise.all([

@@ -1,6 +1,6 @@
 // The academy's active branches. Starts with the original seven and is kept in step with the Branch table
 // (utils/branches.js refreshes it in place), so every check of a branch uses the current list.
-export const EMPLOYEE_BRANCHES = ['MIAMI', 'FOUAD', 'PORT-SAID', 'ASWAN', 'SMART', 'ONLINE', 'DOKKI'];
+export const EMPLOYEE_BRANCHES = ['MIAMI', 'FOUAD', 'PORT-SAID', 'ASWAN', 'SMART', 'DOKKI'];
 export const employeeName = value =>
   String(value ?? '')
     .normalize('NFC')

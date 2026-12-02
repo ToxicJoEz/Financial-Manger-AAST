@@ -2,7 +2,7 @@
 // admins and the main mod manage (loaded from the server by context/BranchContext.jsx).
 // BRANCHES: active branch codes. BRANCH_OPTIONS: active branches for choosing.
 // ALL_BRANCH_OPTIONS: also deleted branches whose data was kept (e.g. DOKKI-DELETED), for filters.
-export const BRANCHES = ['MIAMI', 'FOUAD', 'PORT-SAID', 'ASWAN', 'SMART', 'ONLINE', 'DOKKI'];
+export const BRANCHES = ['MIAMI', 'FOUAD', 'PORT-SAID', 'ASWAN', 'SMART', 'DOKKI'];
 export const BRANCH_OPTIONS = BRANCHES.map(b => ({ label: b, value: b }));
 export const ALL_BRANCH_OPTIONS = [...BRANCH_OPTIONS];
 // Every branch with its name, colour and whether it is active, by code.

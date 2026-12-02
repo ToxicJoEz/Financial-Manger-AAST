@@ -83,7 +83,7 @@ for (const [name, book, fee] of [
   ['KET', 900, 5500], ['PET', 1000, 5500], ['FCE', 1200, 6000], ['IELTS', 1200, 6500], ['CEPT', 0, 3500],
   ['TOEFL', 1500, 7000], ['PTE', 0, 6500], ['Speaking', 0, 5500], ['Conversation', 0, 5500]
 ])
-  await addUmbrella(name, null, true, book, fee, name === 'CEPT' ? ['MIAMI', 'ONLINE', 'FOUAD'] : branches);
+  await addUmbrella(name, null, true, book, fee, name === 'CEPT' ? ['MIAMI', 'DOKKI', 'FOUAD'] : branches);
 const exam = name => ['IELTS', 'CEPT', 'TOEFL', 'PTE'].includes(name);
 
 // 4. Cycles across January to December 2026.

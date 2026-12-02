@@ -1,5 +1,6 @@
 import { rememberTeaching } from '../utils/teachingRates.js';
 import { cycleLocks } from '../utils/cycleLock.js';
+import { isOldOnline, moveOldChain, RETIRED_BY } from '../utils/oldOnline.js';
 import { assertMoneyUnlocked } from '../utils/moneyLock.js';
 import { randomUUID } from 'node:crypto';
 import { assertPrivateSeat, assertUmbrellaBranch, levelFor, levelLink, namedCycle } from '../utils/privateCourses.js';
@@ -493,10 +494,18 @@ export const updateCourse = atomic(async (req, res, next) => {
       if (after)
         return res.status(400).json({ error: `This level cannot start after ${after.name}, which follows it.` });
     }
+    // An admin moving a course out of the old Online branch brings it back from the archive; it stays online unless
+    // they say otherwise, and the levels linked to it move with it.
+    const movingOld = isOldOnline(cycle.branch) && Boolean(data.branch) && !isOldOnline(data.branch);
+    if (movingOld) {
+      if (cycle.archivedBy === RETIRED_BY) Object.assign(data, { archivedAt: null, archivedBy: null });
+      if (body.isOnline === undefined) Object.assign(data, { isOnline: true, venue: null });
+    }
     // Linked levels stay in one branch; the first level's start date orders its whole chain.
     if (
       data.branch &&
       data.branch !== cycle.branch &&
+      !movingOld &&
       (cycle.previousCycleId || (await prisma.cycle.count({ where: { previousCycleId: cycle.id } })))
     )
       return res.status(409).json({ error: 'Linked levels stay in one branch.' });
@@ -507,7 +516,8 @@ export const updateCourse = atomic(async (req, res, next) => {
       data,
       include: { parentCourse: true }
     });
-    await logAction('UPDATE_CYCLE', `Updated ${updated.name}${updated.isOnline !== cycle.isOnline ? (updated.isOnline ? '; marked online' : '; no longer online') : ''}; financial snapshots retained.`, req.user.username);
+    const linkedMoved = movingOld ? await moveOldChain(cycle, data.branch) : 0;
+    await logAction('UPDATE_CYCLE', `Updated ${updated.name}${movingOld ? `; moved from the old Online branch to ${updated.branch}${linkedMoved ? ` with ${linkedMoved} linked levels` : ''}` : ''}${updated.isOnline !== cycle.isOnline ? (updated.isOnline ? '; marked online' : '; no longer online') : ''}; financial snapshots retained.`, req.user.username);
     res.json(hidePayroll(updated, req.user));
   } catch (error) {
     if (error.status) return res.status(error.status).json({ error: error.message });

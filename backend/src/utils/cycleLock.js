@@ -1,5 +1,6 @@
 import prisma from '../db/prisma.js';
 import { branchScopeOf } from './access.js';
+import { isOldOnline, mayChangeOldOnline, OLD_ONLINE_MESSAGE } from './oldOnline.js';
 
 // Branch mods change only cycles they created. Two lock levels (admins and the main mod are never locked):
 // - the cycle's details (edit, archive, delete, complete, employees): locked once the main mod approves the cycle;
@@ -17,9 +18,15 @@ export const CYCLE_CHECKED =
 // level 'details' (default), 'students' or 'team'.
 export async function cycleLocks(user, cycleIds, level = 'details') {
   const ids = [...new Set(cycleIds.filter(Boolean).map(String))];
-  if (!branchScopeOf(user) || !ids.length) return new Map();
+  if (!branchScopeOf(user)) {
+    // Admins and the main mod are never locked, except courses of the old Online branch: admins only.
+    if (!ids.length || mayChangeOldOnline(user)) return new Map();
+    const rows = await prisma.cycle.findMany({ where: { id: { in: ids } }, select: { id: true, branch: true } });
+    return new Map(rows.filter(c => isOldOnline(c.branch)).map(c => [c.id, OLD_ONLINE_MESSAGE]));
+  }
+  if (!ids.length) return new Map();
   const [cycles, payments, books] = await Promise.all([
-    prisma.cycle.findMany({ where: { id: { in: ids } }, select: { id: true, createdById: true, approvalStatus: true } }),
+    prisma.cycle.findMany({ where: { id: { in: ids } }, select: { id: true, branch: true, createdById: true, approvalStatus: true } }),
     prisma.paymentEntry.findMany({ where: { courseId: { in: ids } }, select: { id: true, courseId: true } }),
     prisma.bookPayment.findMany({
       where: { enrollment: { courseId: { in: ids } } },
@@ -45,7 +52,8 @@ export async function cycleLocks(user, cycleIds, level = 'details') {
   const checked = new Set(checks.map(c => cycleOf.get(c.kind + ':' + c.recordId)));
   const locks = new Map();
   for (const cycle of cycles)
-    if (level === 'team') {
+    if (isOldOnline(cycle.branch)) locks.set(cycle.id, OLD_ONLINE_MESSAGE);
+    else if (level === 'team') {
       if (checked.has(cycle.id)) locks.set(cycle.id, CYCLE_CHECKED);
     } else if (cycle.createdById !== user.id) locks.set(cycle.id, NOT_CREATOR);
     else if (checked.has(cycle.id)) locks.set(cycle.id, CYCLE_CHECKED);

@@ -77,7 +77,11 @@ try {
   assert.equal(scored.isOnline, true, 'entering the result leaves the tag alone');
   assert.equal(ok(await req('/students/demo-student-1', 'GET', undefined, main)).placementTests.find(t => t.id === test.id).isOnline, true);
 
-  // The old Online branch: deleting it keeps anything in it as "Online - old", and it cannot come back.
+  // Online is not a branch: not in the list, and nothing can be created in it.
+  assert(!ok(await req('/branches', 'GET', undefined, main)).some(b => b.active && /online/i.test(b.code)));
+  assert((await req('/cycles', 'POST', make({ branch: 'ONLINE' }), main)).status >= 400);
+  assert.equal((await req('/finances/checks?branch=ONLINE', 'GET', undefined, main)).status, 400);
+  // An Online branch from an older copy: deleting it keeps anything in it as "Online - old", and it cannot come back.
   if (!(await prisma.branch.findUnique({ where: { code: 'ONLINE' } })))
     await prisma.branch.create({ data: { code: 'ONLINE', name: 'Online', color: '#05875f' } });
   const stray = await prisma.placementTest.create({ data: { studentId: 'demo-student-2', branch: 'ONLINE', enteredBy: 'x' } });
@@ -86,6 +90,47 @@ try {
   const kept = ok(await req('/branches', 'GET', undefined, main)).find(b => b.code === 'ONLINE-OLD');
   assert(kept && !kept.active && / - old$/.test(kept.name), JSON.stringify(kept));
   assert((await req('/branches', 'POST', { name: 'Online' }, main)).status >= 400);
+  // A course kept under the old branch can be given its real branch, and that branch's mod then sees it.
+  const old = ok(await req('/cycles', 'POST', make({ cycleNumber: 7 }), main));
+  const after = ok(await req('/cycles', 'POST', make({ cycleNumber: 8, startDate: '2027-02-05', previousCycleId: old.id, studentIds: [] }), main));
+  ok(
+    await req(
+      `/cycles/${old.id}/enrollments`,
+      'POST',
+      { studentId: 'demo-student-5', tuitionType: 'FULL', recordPayment: true, amountPaid: 900, paymentMethod: 'CASH' },
+      main
+    )
+  );
+  const entry = await prisma.paymentEntry.findFirst({ where: { courseId: old.id } });
+  await prisma.moneyCheck.create({ data: { kind: 'PAYMENT', recordId: entry.id, branch: 'ONLINE-OLD', fingerprint: 'x', checkedBy: 'x' } });
+  await prisma.cycle.updateMany({
+    where: { id: { in: [old.id, after.id] } },
+    data: { branch: 'ONLINE-OLD', archivedAt: new Date(), archivedBy: 'online-branch-retired' }
+  });
+  // Admins only: the main mod and branch mods read it at most.
+  const admin = await login('main-admin');
+  assert.match(ok(await req('/cycles/' + old.id, 'GET', undefined, main)).lockedReason, /Only an admin/);
+  assert.equal(ok(await req('/cycles/' + old.id, 'GET', undefined, admin)).lockedReason, null);
+  assert((await ids('&status=archived&branch=ONLINE-OLD', main)).includes(old.id), 'in the archive');
+  assert(!(await ids('', main)).includes(old.id));
+  for (const [path, method, body] of [
+    ['/cycles/' + old.id, 'PUT', { branch: 'FOUAD' }],
+    [`/cycles/${old.id}/restore`, 'POST', {}],
+    [`/cycles/${old.id}/permanent`, 'DELETE', { confirm: true }],
+    [`/cycles/${old.id}/enrollments`, 'POST', { studentId: 'demo-student-4', tuitionType: 'EXEMPT' }],
+    ['/cycles/bulk-archive', 'POST', { ids: [old.id] }]
+  ])
+    assert.equal((await req(path, method, body, main)).status, 403, path);
+  assert((await req('/cycles/' + old.id, 'PUT', { branch: 'FOUAD' }, fouad)).status >= 403);
+  assert.equal((await req('/cycles/' + old.id, 'GET', undefined, fouad)).status, 404);
+  const moved = ok(await req('/cycles/' + old.id, 'PUT', { branch: 'FOUAD' }, admin));
+  assert(moved.branch === 'FOUAD' && moved.isOnline && moved.archivedAt === null);
+  // Its linked level and its checked money come along, and the branch's mod now sees both.
+  const back = await ids('', fouad);
+  assert(back.includes(old.id) && back.includes(after.id));
+  assert.equal((await prisma.moneyCheck.findFirst({ where: { recordId: entry.id } })).branch, 'FOUAD');
+  // From here it is a normal course of its branch again.
+  ok(await req('/cycles/' + old.id, 'PUT', { details: 'ok' }, main));
   console.log('PASS: online is a tag on cycles and placement tests inside their branch; the old branch is kept as history');
 } finally {
   await new Promise(resolve => server.close(resolve));

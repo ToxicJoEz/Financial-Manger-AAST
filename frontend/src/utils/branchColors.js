@@ -6,7 +6,6 @@ const colors = {
   'PORT-SAID': '#c2620a', // amber
   ASWAN: '#dc2626', // red
   SMART: '#0e7f99', // teal
-  ONLINE: '#05875f', // green
   DOKKI: '#be185d' // pink
 };
 // The colour admins chose for the branch (from the server), else the original colour, else grey.

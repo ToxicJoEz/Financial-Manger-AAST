@@ -4,6 +4,7 @@ import { canSeePayroll, branchScopeOf, canSeeBranch, visibleBranchesOf } from '.
 import prisma from '../db/prisma.js';
 import { assertMoneyUnlocked } from '../utils/moneyLock.js';
 import { assertCyclesChangeable } from '../utils/cycleLock.js';
+import { assertOldOnline } from '../utils/oldOnline.js';
 
 const INSTRUCTOR_PATHS = ['/api/auth/', '/api/my/', '/api/users/profile', '/api/activity-events', '/api/branches'];
 
@@ -100,6 +101,7 @@ const teamRoute = path => /^\/[^/]+\/instructors(\/|$)/.test(path);
 // Branch mods and users only reach cycles in their branches: any route with a cycle :id checks it first.
 export const cycleInBranch = async (req, res, next, id) => {
   try {
+    if (req.method !== 'GET') await assertOldOnline(req.user, [String(id)]);
     if (!visibleBranchesOf(req.user)) return next();
     const cycle = await prisma.cycle.findUnique({ where: { id: String(id) }, select: { branch: true } });
     if (cycle && !canSeeBranch(req.user, cycle.branch)) return res.status(404).json({ error: 'Cycle not found.' });
@@ -118,6 +120,7 @@ export const cycleInBranch = async (req, res, next, id) => {
 };
 // For bulk actions: every selected cycle must be in the branch mod's branch.
 export const cyclesInBranch = async (user, ids) => {
+  await assertOldOnline(user, ids);
   const scope = branchScopeOf(user);
   if (!scope || !Array.isArray(ids) || !ids.length) return;
   const outside = await prisma.cycle.count({ where: { id: { in: ids.map(String) }, branch: { not: scope } } });

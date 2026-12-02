@@ -15,7 +15,7 @@ export async function seedFixture(rawClient, passwordHash) {
           avatar: null,
           lastLogin: null,
           // Test users can view every branch unless a test narrows it.
-          ...(account.role === 'user' ? { branches: 'MIAMI,FOUAD,PORT-SAID,ASWAN,SMART,ONLINE,DOKKI' } : {})
+          ...(account.role === 'user' ? { branches: 'MIAMI,FOUAD,PORT-SAID,ASWAN,SMART,DOKKI' } : {})
         }
       });
     const teacherNames = ['أحمد حسن إبراهيم', 'سارة محمد علي', 'محمود عادل مصطفى'];
@@ -34,7 +34,7 @@ export async function seedFixture(rawClient, passwordHash) {
       ['course-pet', 'PET', '1T1037'],
       ['course-ielts', 'IELTS', '1T1038']
     ])
-      await tx.course.create({ data: { id, name, code, branches: 'MIAMI,FOUAD,PORT-SAID,ASWAN,SMART,ONLINE' } });
+      await tx.course.create({ data: { id, name, code, branches: 'MIAMI,FOUAD,PORT-SAID,ASWAN,SMART,DOKKI' } });
     const teachers = [];
     for (let n = 1; n <= 3; n++)
       teachers.push(

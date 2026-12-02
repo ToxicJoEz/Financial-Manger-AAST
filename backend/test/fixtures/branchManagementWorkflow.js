@@ -26,7 +26,7 @@ try {
     main = await login('Youssef Wael'),
     user = await login('Joe');
   // Everyone reads branches; only admins and the main mod change them.
-  assert.equal(ok(await req('/branches', 'GET', undefined, user)).filter(b => b.active).length, 7);
+  assert.equal(ok(await req('/branches', 'GET', undefined, user)).filter(b => b.active).length, 6);
   assert.equal((await req('/branches', 'POST', { name: 'Nasr City' }, user)).status, 403);
   const nasr = ok(await req('/branches', 'POST', { name: 'Nasr City', color: '#4f46e5' }, main));
   assert.equal(nasr.code, 'NASR-CITY');

@@ -543,6 +543,8 @@ const Courses = () => {
   }, [loading, location.state, courses, navigate, location.pathname, user.role]);
   if (loading) return <div className="loading-state"><span className="loading-spinner" />Loading cycles…</div>;
   if (loadError) return <section className="panel"><EmptyState title="Courses couldn’t be loaded" description="Check your connection and try again."><button className="btn-primary" onClick={fetchData}>Try again</button></EmptyState></section>;
+  // The branches the edited cycle's umbrella is open for (also in "All cycles", where no umbrella is open).
+  const editOpen = parentCourse ? umbrellaOpen : String(editingCourse?.parentCourse?.branches || '').split(',');
   const editForm = editingCourse ? (
             <form onSubmit={handleEditSubmit} className="cycle-inline-edit">
 
@@ -561,7 +563,7 @@ const Courses = () => {
 
                 <label className="input-label appearance-text-emerald-900">Branch</label>
 
-                <CustomFilterDropdown options={branchOptions.filter(o => umbrellaOpen.includes(o.value) || o.value === editingCourse.branch)} value={editingCourse.branch} onChange={val => setEditingCourse({
+                <CustomFilterDropdown options={branchOptions.filter(o => editOpen.includes(o.value) || o.value === editingCourse.branch)} value={editingCourse.branch} onChange={val => setEditingCourse({
                 ...editingCourse,
                 branch: val
               })} />
@@ -697,7 +699,8 @@ const Courses = () => {
             setSelectedInstructorId('');
             setHourlyRate('');
           },
-    onEdit: () => setEditingCourse(course),
+    // A course of the old Online branch stays online when an admin moves it to a branch.
+    onEdit: () => setEditingCourse(String(course.branch).startsWith('ONLINE-OLD') ? { ...course, isOnline: true, venue: '' } : course),
     onPermanentDelete: () => setPermanentTarget(course),
     onDelete: () => setDeleteId(course.id),
     onRevert: () => handleRevertFinish(course.id),

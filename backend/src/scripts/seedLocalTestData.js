@@ -28,7 +28,7 @@ try {
       // Umbrellas are open for the branches that may run them (KET is not offered online).
       for (const [name, code, bookPrice, fee, open] of [
         ['FCE', '1T1037', 1800, 2400, branches],
-        ['KET', '1T1036', 1500, 1800, branches.filter(b => b !== 'ONLINE')],
+        ['KET', '1T1036', 1500, 1800, branches.filter(b => b !== 'DOKKI')],
         ['PET', '1T1033', 1200, 2000, branches]
       ])
         courses.push({
@@ -300,7 +300,7 @@ try {
             [1, 'MIAMI'],
             [2, 'MIAMI'],
             [3, 'ASWAN'],
-            [4, courseIndex === 2 ? 'ONLINE' : 'SMART']
+            [4, courseIndex === 2 ? 'DOKKI' : 'SMART']
           ][index];
           // The October level-2 Miami cycle is the next level of the August level-1 one.
           const created = await addCycle({
@@ -324,7 +324,7 @@ try {
         ['KET', 900, ['MIAMI', 'FOUAD', 'SMART']],
         ['PET', 1000, branches],
         ['IELTS', 1200, branches],
-        ['CEPT', 0, ['MIAMI', 'ONLINE']]
+        ['CEPT', 0, ['MIAMI', 'DOKKI']]
       ])
         subs[name] = await tx.course.create({
           data: { name, code: null, isPrivate: true, bookPrice, branches: open.join(',') }
