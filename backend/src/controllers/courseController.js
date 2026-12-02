@@ -181,6 +181,9 @@ async function cycleFilters(user, q) {
   const scope = {
     ...visibility,
     ...(parentCourseId ? { parentCourseId } : {}),
+    // The tabs count what the branch and online filters show, so a tab's number matches its list.
+    ...(q.online ? { isOnline: q.online === 'yes' } : {}),
+    AND: q.branch ? [{ branch: q.branch }] : [],
     ...(q.section ? { parentCourse: { ...(visibility.parentCourse || {}), isPrivate: q.section === 'private' } } : {})
   };
   const tuitionIds = await tuitionDueIds(parentCourseId);
@@ -228,8 +231,6 @@ async function cycleFilters(user, q) {
           }
         ]
       : []),
-    ...(q.branch ? [{ branch: q.branch }] : []),
-    ...(q.online ? [{ isOnline: q.online === 'yes' }] : []),
     ...(range ? [{ startDate: range }] : [])
   ];
   // Just-added cycles, by id: shown on top right after creating them, whatever the other filters are.

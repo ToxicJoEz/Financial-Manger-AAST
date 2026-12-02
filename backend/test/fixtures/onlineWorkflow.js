@@ -113,6 +113,11 @@ try {
   assert.equal(ok(await req('/cycles/' + old.id, 'GET', undefined, admin)).lockedReason, null);
   assert((await ids('&status=archived&branch=ONLINE-OLD', main)).includes(old.id), 'in the archive');
   assert(!(await ids('', main)).includes(old.id));
+  // A tab's number matches its list, whatever the branch filter.
+  for (const branch of ['ONLINE-OLD', 'FOUAD']) {
+    const page = ok(await req(`/cycles?status=archived&branch=${branch}`, 'GET', undefined, main));
+    assert.equal(page.counts.archived, page.total, branch);
+  }
   for (const [path, method, body] of [
     ['/cycles/' + old.id, 'PUT', { branch: 'FOUAD' }],
     [`/cycles/${old.id}/restore`, 'POST', {}],
