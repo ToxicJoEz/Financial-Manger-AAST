@@ -95,6 +95,8 @@ export const managersOnly = reason => (req, res, next) => {
 
 // Routes about a cycle's students (enrollments, their payments and books, removed students).
 const studentRoute = path => /^\/[^/]+\/(enrollments|removed-enrollments)(\/|$)/.test(path);
+// Routes about a cycle's employees; for branch mods each one only sends a request to the main mod and admins.
+const teamRoute = path => /^\/[^/]+\/instructors(\/|$)/.test(path);
 // Branch mods and users only reach cycles in their branches: any route with a cycle :id checks it first.
 export const cycleInBranch = async (req, res, next, id) => {
   try {
@@ -104,7 +106,11 @@ export const cycleInBranch = async (req, res, next, id) => {
     // Branch mods change only cycles they created: students until the main mod checks the cycle's money, the
     // cycle's details until the main mod approves it.
     if (cycle && req.method !== 'GET')
-      await assertCyclesChangeable(req.user, [String(id)], studentRoute(req.path) ? 'students' : 'details');
+      await assertCyclesChangeable(
+        req.user,
+        [String(id)],
+        studentRoute(req.path) ? 'students' : teamRoute(req.path) ? 'team' : 'details'
+      );
     next();
   } catch (error) {
     next(error);

@@ -123,7 +123,50 @@ try {
     )
   );
   assert(late);
-  // Once the main mod checks money in the cycle, its students lock too.
+  // ...and so do employee requests, here and on cycles someone else created in their branch (never another branch).
+  assert.equal(view.teamLockedReason, null);
+  const employeeCount = id => prisma.courseInstructor.count({ where: { courseId: id } });
+  for (const cycle of [pending, plain]) {
+    const asked = ok(
+      await req(`/cycles/${cycle.id}/instructors`, 'POST', { instructorId: 'demo-instructor-1', hourlyRate: 999 }, miami)
+    );
+    assert(asked.pending, 'a branch mod only requests');
+    assert.equal(await employeeCount(cycle.id), 0, 'nothing changes before approval');
+    assert(
+      await prisma.notification.findFirst({
+        where: { userId: mainUser.id, relatedId: asked.pending.id, type: 'ASSIGNMENT_REQUEST' }
+      }),
+      'the main mod is told'
+    );
+    assert.equal((await req(`/assignments/${asked.pending.id}/approve`, 'POST', { hourlyRate: 1 }, miami)).status, 403);
+    ok(await req(`/assignments/${asked.pending.id}/approve`, 'POST', { hourlyRate: 180 }, main));
+    assert.equal(await employeeCount(cycle.id), 1);
+  }
+  const plainTeam = await prisma.courseInstructor.findFirst({ where: { courseId: plain.id } });
+  const replacement = await prisma.instructor.findFirst({
+    where: { archivedAt: null, id: { not: 'demo-instructor-1' } },
+    select: { id: true }
+  });
+  ok(await req(`/cycles/${plain.id}`, 'PUT', { totalHours: 20 }, main));
+  const teamPath = `/cycles/${plain.id}/instructors/${plainTeam.id}`;
+  assert(ok(await req(`${teamPath}/replace`, 'POST', { instructorId: replacement.id }, miami)).pending);
+  assert(ok(await req(teamPath, 'DELETE', undefined, miami)).pending);
+  assert(ok(await req(`${teamPath}/close`, 'POST', { hours: 5 }, miami)).pending);
+  assert.equal((await req(`${teamPath}/reopen`, 'POST', {}, miami)).status, 403, 'reopening hours is for managers');
+  assert.equal(await employeeCount(plain.id), 1, 'still unchanged while requests wait');
+  assert.equal((await req(`/cycles/${plain.id}`, 'PUT', { venue: 'Room 9' }, miami)).status, 403, 'details stay locked');
+  const elsewhere = await prisma.cycle.findFirst({
+    where: { branch: { not: 'MIAMI' }, archivedAt: null, isFinished: false },
+    select: { id: true }
+  });
+  assert.equal(
+    (await req(`/cycles/${elsewhere.id}/instructors`, 'POST', { instructorId: 'demo-instructor-1' }, miami)).status,
+    404
+  );
+  // They cannot set an employee and rate while creating a cycle either.
+  const direct = { parentCourseId: 'course-ielts', branch: 'MIAMI', startDate: '2027-01-05', instructorId: 'demo-instructor-1', hourlyRate: 999 };
+  assert.equal((await req('/cycles', 'POST', direct, miami)).status, 403);
+  // Once the main mod checks money in the cycle, its students and employee requests lock too.
   const checks = ok(await req('/finances/checks?branch=MIAMI', 'GET', undefined, main));
   const paid = checks.items.find(i => i.kind === 'PAYMENT' && i.cycleId === pending.id);
   assert(paid, 'the payment is waiting to be checked');
@@ -138,6 +181,11 @@ try {
   assert.match(shut.data.error, /checked money/);
   view = ok(await req(`/cycles/${pending.id}`, 'GET', undefined, miami));
   assert.match(view.studentsLockedReason, /checked money/);
+  assert.match(view.teamLockedReason, /checked money/);
+  assert.equal(
+    (await req(`/cycles/${pending.id}/instructors`, 'POST', { instructorId: replacement.id }, miami)).status,
+    403
+  );
   const told = ok(await req('/notifications/history', 'GET', undefined, miami)).items;
   assert(told.some(n => n.type === 'CYCLE_APPROVED' && n.relatedId === pending.id && n.status === 'APPROVED'));
   assert(

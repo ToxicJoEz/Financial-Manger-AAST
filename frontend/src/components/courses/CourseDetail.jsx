@@ -41,6 +41,8 @@ export function CourseDetail({
   // Branch mods, two lock levels: the cycle's details lock once the main mod approves it; its students stay open
   // until the main mod checks the cycle's money (and cycles they didn't create are view-only).
   const readOnly = readOnlyProp || Boolean(course.lockedReason);
+  // Employee requests (branch mods) and changes (managers) stay open until the cycle's money is checked.
+  const teamReadOnly = readOnlyProp || Boolean(course.teamLockedReason);
   const studentsReadOnly = readOnlyProp || Boolean(course.studentsLockedReason);
   // Rates, replacements and approvals are payroll decisions: admins and the main mod only.
   const payroll = canSeePayroll(user);
@@ -134,7 +136,9 @@ export function CourseDetail({
           {payroll && rejecting && <div className="cycle-approval-reason"><textarea className="input-field" maxLength={500} autoFocus placeholder="Reason (optional) — the branch mod sees it" value={rejectReason} onChange={e => setRejectReason(e.target.value)} /><div className="cycle-approval-actions"><button type="button" className="btn-secondary" disabled={deciding} onClick={() => setRejecting(false)}>Back</button><button type="button" className="btn-primary btn-danger-solid" disabled={deciding} onClick={() => decide(false)}>{deciding ? 'Rejecting…' : 'Reject and archive'}</button></div></div>}
         </div>}
         {course.approvalStatus === 'REJECTED' && <div className="cycle-approval is-rejected" role="note"><p><XCircle size={16} aria-hidden="true" />Rejected by the main mod and archived.{course.rejectionReason ? ` Reason: ${course.rejectionReason}` : ''}{payroll ? ' Restoring it approves it.' : ''}</p></div>}
-        {manager && course.lockedReason && !readOnlyProp && <p className="cycle-lock-note" role="note"><Lock size={15} aria-hidden="true" />{course.lockedReason}</p>}
+        {manager && course.lockedReason && !readOnlyProp && <p className="cycle-lock-note" role="note"><Lock size={15} aria-hidden="true" /><span>{course.lockedReason}{!teamReadOnly && !course.isFinished && !course.archivedAt && ' You can still request employee changes.'}</span></p>}
+        {/* A branch mod can start the next level of any cycle in their branch, even one locked for them; it waits for approval. */}
+        {manager && readOnly && !readOnlyProp && !course.archivedAt && onNextLevel && <div className="cycle-action-bar"><div className="cycle-primary-actions"><button className="btn-secondary" onClick={onNextLevel} title="New cycle for the next level, with these students and details"><ArrowRight size={15}/>Create next level</button></div></div>}
         {manager && !readOnly && <div className="cycle-action-bar"><div className="cycle-primary-actions">{course.archivedAt ? <button className="btn-secondary" onClick={onRestore}><RotateCcw size={15}/>Restore cycle</button> : <><button className="btn-secondary" onClick={onEdit}><Edit2 size={15}/>Edit details</button>{onNextLevel && <button className="btn-secondary" onClick={onNextLevel} title="New cycle for the next level, with these students and details"><ArrowRight size={15}/>Create next level</button>}{payroll && course.isFinished && !course.payrollEarnings?.length && course.instructors.length > 0 && <button className="btn-primary" onClick={onFinish} title="This completed cycle has no employee hours recorded yet">Confirm teaching hours</button>}{course.isFinished ? <button className="btn-secondary" onClick={onRevert}><RotateCcw size={15}/>Reopen cycle</button> : <button className="btn-primary" disabled={!course.instructors.length} onClick={onFinish}><CheckCircle size={15}/>Complete cycle</button>}</>}</div><div className="cycle-danger-actions">{!course.archivedAt && <button className="btn-secondary" onClick={onDelete}><Archive size={15}/>Archive</button>}<button className="btn-secondary cycle-delete-action" onClick={onPermanentDelete}><Trash2 size={15}/>Permanently delete</button></div></div>}
       </section>
       <section className="cycle-roster-panel">
@@ -163,7 +167,7 @@ export function CourseDetail({
         <div key={activeTab} className="detail-fade">{activeTab === 'test' ? <FinalTestPanel cycleId={course.id} /> : activeTab === 'attendance' ? <CycleAttendance cycleId={course.id} /> : activeTab === "employees" ? <div className="teaching-team">
 
             {course.instructors.map(ci => {
-              const open = !readOnly && !course.isFinished && !course.archivedAt;
+              const open = !teamReadOnly && !course.isFinished && !course.archivedAt;
               const closing = closeFor === ci.id;
               return <div className={'team-line' + (ci.closedAt ? ' is-closed' : '')} key={ci.id}>
                 <span className="team-line-who">
@@ -188,9 +192,9 @@ export function CourseDetail({
             })}
             {course.instructors.some(ci => ci.closedAt) && !course.isFinished && <p className="close-hours-note">Closed hours are already in payroll as unpaid. {hoursLeft > 0 ? `${hoursLeft} of ${totalHours} h are left for the other employees.` : 'Every hour of this cycle is closed.'}</p>}
 
-            {!readOnly && !course.isFinished && !course.archivedAt && <button className="text-button" onClick={onAssign}>
+            {!teamReadOnly && !course.isFinished && !course.archivedAt && <button className="text-button" onClick={onAssign}>
 
-                <Plus size={14} />{course.instructors.length ? "Add additional employee" : "Assign an employee"}
+                <Plus size={14} />{payroll ? (course.instructors.length ? "Add additional employee" : "Assign an employee") : course.instructors.length ? "Request another employee" : "Request an employee"}
 
               </button>}
 

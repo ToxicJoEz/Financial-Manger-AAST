@@ -99,12 +99,18 @@ async function withConfirmations(cycles) {
 async function withLocks(user, cycles) {
   const list = Array.isArray(cycles) ? cycles : [cycles];
   const ids = list.map(c => c.id);
-  const [locks, studentLocks] = await Promise.all([cycleLocks(user, ids), cycleLocks(user, ids, 'students')]);
-  // lockedReason: the cycle's details are locked; studentsLockedReason: its students are locked too.
+  const [locks, studentLocks, teamLocks] = await Promise.all([
+    cycleLocks(user, ids),
+    cycleLocks(user, ids, 'students'),
+    cycleLocks(user, ids, 'team')
+  ]);
+  // lockedReason: the cycle's details are locked; studentsLockedReason: its students are locked too;
+  // teamLockedReason: employee requests are closed too.
   const out = list.map(c => ({
     ...c,
     lockedReason: locks.get(c.id) || null,
     studentsLockedReason: studentLocks.get(c.id) || null,
+    teamLockedReason: teamLocks.get(c.id) || null,
     mine: c.createdById === user.id
   }));
   return Array.isArray(cycles) ? out : out[0];
@@ -302,6 +308,11 @@ export const createCourse = atomic(async (req, res, next) => {
     const { parentCourseId, cycleNumber, details, branch, startDate, endDate, totalHours, courseFee } = req.body;
     const parent = await prisma.course.findUnique({ where: { id: parentCourseId || '' } });
     if (!parent || parent.archivedAt) return res.status(400).json({ error: 'Choose an available parent course.' });
+    // Assigning sets a rate, so branch mods request the employee on the cycle instead.
+    if (req.body.instructorId && !canSeePayroll(req.user))
+      return res
+        .status(403)
+        .json({ error: 'Create the cycle first, then request its employee. The main mod or an admin sets the rate.' });
     const scope = { numberingKey: parent.id, prefix: parent.name };
     const number = levelFor(parent, cycleNumber);
     if (typeof branch !== 'string' || !branch.trim()) return res.status(400).json({ error: 'Branch is required.' });

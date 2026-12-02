@@ -940,7 +940,7 @@ const Courses = () => {
 
           <div className="modal-content card max-w-md w-full relative">
 
-            <h3 className="appearance-text-xl appearance-font-bold appearance-mb-4 appearance-text-emerald-900">{replacementAssignmentId ? "Replace Employee" : "Assign Employee"}</h3>
+            <h3 className="appearance-text-xl appearance-font-bold appearance-mb-4 appearance-text-emerald-900">{payrollAccess ? (replacementAssignmentId ? "Replace Employee" : "Assign Employee") : replacementAssignmentId ? "Request a replacement" : "Request an employee"}</h3>
 
             <form onSubmit={handleAssignSubmit} className="flex flex-col gap-4">
 
@@ -968,7 +968,7 @@ const Courses = () => {
 
                 <button type="button" onClick={() => setIsAssignModalOpen(false)} className="btn-secondary">Cancel</button>
 
-                <button type="submit" className="appearance-bg-emerald-600 appearance-hover-bg-emerald-700 appearance-text-white appearance-px-6 appearance-py-2 appearance-rounded-lg appearance-font-bold appearance-transition-colors">Assign</button>
+                <button type="submit" className="appearance-bg-emerald-600 appearance-hover-bg-emerald-700 appearance-text-white appearance-px-6 appearance-py-2 appearance-rounded-lg appearance-font-bold appearance-transition-colors">{payrollAccess ? "Assign" : "Send request"}</button>
 
               </div>
 
