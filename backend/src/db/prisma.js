@@ -32,6 +32,7 @@ const auditedModels = new Set([
   'notification',
   'branchColor',
   'moneyCheck',
+  'testPayment',
   'paymentRun'
 ]);
 

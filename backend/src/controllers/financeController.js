@@ -58,6 +58,7 @@ export const getFinances = async (req, res, next) => {
         course: {
           select: {
             startDate: true,
+            isOnline: true,
             parentCourse: { select: { isPrivate: true } },
             enrollments: { where: { deletedAt: null }, select: { student: { select: { name: true } } } }
           }
@@ -79,6 +80,7 @@ export const getFinances = async (req, res, next) => {
             course: {
               select: {
                 startDate: true,
+                isOnline: true,
                 parentCourse: { select: { isPrivate: true } },
                 enrollments: { where: { deletedAt: null }, select: { student: { select: { name: true } } } }
               }
@@ -103,6 +105,7 @@ export const getFinances = async (req, res, next) => {
         name: true,
         parentCourseId: true,
         branch: true,
+        isOnline: true,
         parentCourse: { select: { isPrivate: true } }
       }
     });
@@ -534,7 +537,7 @@ export const getRunDetails = async (req, res, next) => {
               include: {
                 course: {
                   select: {
-                    name: true, branch: true, startDate: true, endDate: true, classStartTime: true, classEndTime: true, venue: true,
+                    name: true, branch: true, startDate: true, endDate: true, classStartTime: true, classEndTime: true, venue: true, isOnline: true,
                     parentCourse: { select: { name: true, isPrivate: true } },
                     enrollments: { where: { deletedAt: null }, select: { student: { select: { name: true } } } }
                   }
@@ -565,6 +568,7 @@ export const getRunDetails = async (req, res, next) => {
             cycle: c?.name || e.cycleName,
             course: c?.parentCourse?.name || null,
             type: isPrivate ? 'Private' : 'Group',
+            isOnline: Boolean(c?.isOnline),
             branch: c?.branch || e.branch,
             startDate: c?.startDate || null,
             endDate: c?.endDate || null,

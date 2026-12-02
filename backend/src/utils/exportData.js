@@ -6,6 +6,7 @@ export const EXPORT_COLUMNS = {
     courseCode: 'Course code',
     cycleNumber: 'Level',
     branch: 'Branch',
+    online: 'Online',
     venue: 'Venue / room',
     classStartTime: 'Class starts',
     classEndTime: 'Class ends',
@@ -45,6 +46,15 @@ export const EXPORT_COLUMNS = {
     status: 'Tuition status',
     recordStatus: 'Record status'
   },
+  placements: {
+    student: 'Student',
+    branch: 'Branch',
+    paymentDate: 'Paid on',
+    paid: 'Paid (EGP)',
+    paymentMethod: 'Payment method',
+    receiptNumber: 'رقم الحافظة',
+    recordedBy: 'Recorded by'
+  },
   payroll: {
     course: 'Cycle',
     courseName: 'Course',
@@ -72,7 +82,9 @@ export const allowedSheets = user =>
     ? EXPORT_COLUMNS
     : {
         courses: EXPORT_COLUMNS.courses,
-        tuition: EXPORT_COLUMNS.tuition
+        tuition: EXPORT_COLUMNS.tuition,
+        // Placement test money: branch mods (their own branch), never users.
+        ...(managerRole(user) ? { placements: EXPORT_COLUMNS.placements } : {})
       };
 const money = n => Math.round(Number(n || 0) * 100) / 100;
 const day = date => (date ? new Date(date).toISOString().slice(0, 10) : '');
@@ -84,12 +96,27 @@ const within = (date, filters, monthly = false) => {
   );
 };
 const tuitionStatus = (fee, paid) => (fee === 0 ? 'EXEMPT' : paid >= fee ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID');
-export function buildExport(courses, user, selection, filters) {
+export function buildExport(courses, user, selection, filters, testPayments = []) {
   const manager = managerRole(user);
   const rows = {
     courses: [],
     tuition: [],
-    payroll: []
+    payroll: [],
+    // Placement tests belong to no cycle, so a course filter leaves them out.
+    placements:
+      filters.courseId || filters.parentCourseId
+        ? []
+        : testPayments
+            .filter(t => (!filters.branch || t.branch === filters.branch) && within(t.paidAt, filters))
+            .map(t => ({
+              student: t.studentName,
+              branch: t.branch,
+              paymentDate: day(t.paidAt),
+              paid: Number(t.amountMinor) / 100,
+              paymentMethod: t.paymentMethod,
+              receiptNumber: t.receiptNumber || '',
+              recordedBy: t.recordedBy
+            }))
   };
   for (const c of courses) {
     if (filters.parentCourseId && c.parentCourseId !== filters.parentCourseId) continue;
@@ -124,11 +151,12 @@ export function buildExport(courses, user, selection, filters) {
         ))
     )
       rows.courses.push({
-        course: privateLabel(c.name, c.parentCourse?.isPrivate),
+        course: privateLabel(c.name, c.parentCourse?.isPrivate, c.isOnline),
         courseName: privateLabel(c.parentCourse?.name || c.name, c.parentCourse?.isPrivate),
         courseCode: c.parentCourse?.code || '',
         cycleNumber: c.cycleNumber,
         branch: c.branch,
+        online: c.isOnline ? 'Yes' : '',
         venue: c.venue || '',
         classStartTime: c.classStartTime || '',
         classEndTime: c.classEndTime || '',
@@ -176,7 +204,7 @@ export function buildExport(courses, user, selection, filters) {
               .map(p => p.receiptNumber)
           )
         ].join(', '),
-        course: privateLabel(c.name, c.parentCourse?.isPrivate),
+        course: privateLabel(c.name, c.parentCourse?.isPrivate, c.isOnline),
         courseName: privateLabel(c.parentCourse?.name || c.name, c.parentCourse?.isPrivate),
         courseCode: c.parentCourse?.code || '',
         cycleNumber: c.cycleNumber,
@@ -212,7 +240,7 @@ export function buildExport(courses, user, selection, filters) {
         )
           continue;
         rows.payroll.push({
-          course: privateLabel(earning.cycleName, earning.isPrivate),
+          course: privateLabel(earning.cycleName, earning.isPrivate, c.isOnline),
           courseName: privateLabel(c.parentCourse?.name || '', c.parentCourse?.isPrivate),
           courseCode: c.parentCourse?.code || '',
           cycleNumber: c.cycleNumber,

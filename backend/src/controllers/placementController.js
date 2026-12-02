@@ -3,6 +3,7 @@ import { checkPhone } from '../utils/people.js';
 import { logAction } from '../utils/logger.js';
 import { canSeePayroll, branchScopeOf, visibleBranchesOf } from '../utils/access.js';
 import { EMPLOYEE_BRANCHES } from '../utils/employees.js';
+import { readTestPrice, saveTestPrice, removeTestPayment, testPaymentView } from '../utils/testPayments.js';
 import { sameStudent, sharesPhone, sameName } from '../utils/studentIdentity.js';
 
 // Placement tests.
@@ -27,6 +28,8 @@ const placementBranches = user => (canSeePayroll(user) ? null : visibleBranchesO
 // Basic student details only: testers never see courses or money.
 const studentBasics = { id: true, name: true, englishName: true, mobile: true, registrationNumber: true };
 const hasResult = t => t.score != null;
+// A test as this person may see it: its money is for whoever creates tests, never for the testing office.
+const seen = ({ payment, ...test }, user) => (canCreateTests(user) ? { ...test, ...testPaymentView(payment) } : test);
 
 // The levels to choose from: every umbrella name in use, once each (KET in Group and Private is one "KET").
 const ORDER = ['STARTERS', 'MOVERS', 'FLYERS', 'KET', 'PET', 'FCE', 'CAE', 'CPE', 'IELTS', 'TOEFL', 'PTE', 'CEPT'];
@@ -109,11 +112,11 @@ export const listPlacements = async (req, res, next) => {
             }
           : {})
       },
-      include: { student: { select: studentBasics } },
+      include: { student: { select: studentBasics }, payment: true },
       orderBy: [{ testedAt: 'desc' }, { id: 'asc' }],
       take: 3000
     });
-    const rows = await withPlacement(tests);
+    const rows = (await withPlacement(tests)).map(t => seen(t, req.user));
     const tabs = sortTests(rows);
     res.json({
       rows: status === 'all' ? rows : tabs[status],
@@ -158,13 +161,14 @@ export const searchStudents = async (req, res, next) => {
   }
 };
 
-// POST /placements { studentId | newStudent: { name, mobile, registrationNumber }, branch } — admins and the main mod.
+// POST /placements { studentId | newStudent: { name, mobile, registrationNumber }, branch, isOnline } — admins and the main mod.
 // Creates the test; the result is filled in by the testing office.
 export const createPlacement = atomic(async (req, res) => {
   try {
     const branch = readBranch(req.body.branch);
     const allowed = placementBranches(req.user);
     if (allowed && !allowed.includes(branch)) fail(`You can only create tests for ${allowed.join(', ') || 'your branch'}.`, 403);
+    const price = readTestPrice(req.body);
     let studentId = req.body.studentId;
     let siblings = [];
     if (studentId) {
@@ -196,18 +200,19 @@ export const createPlacement = atomic(async (req, res) => {
       studentId = created.id;
     }
     const test = await prisma.placementTest.create({
-      data: { studentId, branch, enteredById: req.user.id, enteredBy: req.user.username },
+      data: { studentId, branch, isOnline: req.body.isOnline === true, enteredById: req.user.id, enteredBy: req.user.username },
       include: { student: { select: studentBasics } }
     });
-    await logAction('ADD_PLACEMENT_TEST', `Created a placement test for ${test.student.name} (${branch}); waiting for the result.`, req.user.username);
-    res.status(201).json({ ...test, siblings });
+    const payment = await saveTestPrice(test, null, price, req.user, canSeePayroll(req.user));
+    await logAction('ADD_PLACEMENT_TEST', `Created a placement test for ${test.student.name} (${branch}${test.isOnline ? ', online' : ''}), ${payment ? Number(payment.amountMinor) / 100 + ' EGP' : 'free'}; waiting for the result.`, req.user.username);
+    res.status(201).json({ ...seen({ ...test, payment }, req.user), siblings });
   } catch (error) {
     res.status(error.status || 500).json({ error: error.message });
   }
 });
 
 async function openTest(req) {
-  const test = await prisma.placementTest.findUnique({ where: { id: req.params.id }, include: { student: { select: studentBasics } } });
+  const test = await prisma.placementTest.findUnique({ where: { id: req.params.id }, include: { student: { select: studentBasics }, payment: true } });
   if (!test) fail('This test no longer exists.', 404);
   const allowed = placementBranches(req.user);
   if (allowed && !allowed.includes(test.branch)) fail('This test is for another branch.', 403);
@@ -230,22 +235,40 @@ export const updatePlacement = atomic(async (req, res) => {
     if (givesResult || hasResult(test)) {
       Object.assign(data, readResult({ score: test.score, level: test.level, purpose: test.purpose, ...req.body }));
       if (!hasResult(test)) Object.assign(data, { resultBy: req.user.username, resultAt: new Date() });
-    } else if (!canSeePayroll(req.user)) readResult(req.body);
+    } else if (!canSeePayroll(req.user) && !(canCreateTests(req.user) && (req.body.isOnline !== undefined || req.body.price !== undefined))) readResult(req.body);
+    const online = req.body.isOnline === undefined ? test.isOnline : req.body.isOnline === true;
+    const onlineChanged = online !== test.isOnline;
+    if (onlineChanged) {
+      if (!canCreateTests(req.user)) fail('Only whoever creates tests can change whether a test is online.', 403);
+      data.isOnline = online;
+    }
     if (req.body.branch !== undefined && req.body.branch !== test.branch) {
       if (!canSeePayroll(req.user)) fail('Only admins and the main mod can change the branch.', 403);
       data.branch = readBranch(req.body.branch);
     }
+    const price = readTestPrice(req.body);
+    if (price && !canCreateTests(req.user)) fail('Only whoever creates tests can change the price.', 403);
+    const payment = await saveTestPrice(test, test.payment, price, req.user, canSeePayroll(req.user));
+    // The money follows the test to its new branch.
+    if (payment && data.branch) {
+      await prisma.testPayment.update({ where: { id: payment.id }, data: { branch: data.branch } });
+      await prisma.moneyCheck.updateMany({ where: { kind: 'TEST', recordId: payment.id }, data: { branch: data.branch } });
+    }
+    const was = Number(test.payment?.amountMinor || 0n) / 100,
+      now = Number(payment?.amountMinor || 0n) / 100;
     const updated = await prisma.placementTest.update({ where: { id: test.id }, data, include: { student: { select: studentBasics } } });
     await logAction(
       'UPDATE_PLACEMENT_TEST',
-      !hasResult(updated)
-        ? `Changed ${test.student.name}'s placement test: branch ${test.branch} → ${updated.branch}.`
+      (!hasResult(updated)
+        ? `Changed ${test.student.name}'s placement test${updated.branch !== test.branch ? `: branch ${test.branch} → ${updated.branch}` : ''}.`
         : hasResult(test)
         ? `Changed ${test.student.name}'s placement result: ${test.score}/${MAX_SCORE} ${test.level} → ${updated.score}/${MAX_SCORE} ${updated.level} (${updated.purpose}).`
-        : `Entered ${test.student.name}'s placement result: ${updated.score}/${MAX_SCORE}, recommended ${updated.level}, purpose ${updated.purpose}.`,
+        : `Entered ${test.student.name}'s placement result: ${updated.score}/${MAX_SCORE}, recommended ${updated.level}, purpose ${updated.purpose}.`) +
+        (onlineChanged ? (online ? ' Marked online.' : ' No longer online.') : '') +
+        (was !== now ? ` Price ${was} → ${now} EGP.` : price && payment !== test.payment ? ' Payment details changed.' : ''),
       req.user.username
     );
-    res.json(updated);
+    res.json(seen({ ...updated, payment }, req.user));
   } catch (error) {
     res.status(error.status || 500).json({ error: error.message });
   }
@@ -259,8 +282,9 @@ export const deletePlacement = atomic(async (req, res) => {
     // A placed student's test stays (it is their history); it can still be corrected.
     const [checked] = await withPlacement([test]);
     if (checked.placed) fail(`${test.student.name} is already placed in ${checked.placed.cycle.name}. Edit the test instead of deleting it.`, 409);
+    await removeTestPayment(test.payment);
     await prisma.placementTest.delete({ where: { id: test.id } });
-    await logAction('DELETE_PLACEMENT_TEST', `Deleted the placement test of ${test.student.name}${hasResult(test) ? ` (${test.score}/${MAX_SCORE}, ${test.level})` : ''}.`, req.user.username);
+    await logAction('DELETE_PLACEMENT_TEST', `Deleted the placement test of ${test.student.name}${hasResult(test) ? ` (${test.score}/${MAX_SCORE}, ${test.level})` : ''}${test.payment ? `; its ${Number(test.payment.amountMinor) / 100} EGP was removed from income` : ''}.`, req.user.username);
     res.json({ message: 'Test deleted.' });
   } catch (error) {
     res.status(error.status || 500).json({ error: error.message });

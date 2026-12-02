@@ -1,4 +1,4 @@
-import PrivateBadge from './PrivateBadge';
+import PrivateBadge, { OnlineBadge } from './PrivateBadge';
 import { useNames } from '../context/NamesContext';
 import { useContext, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
@@ -48,7 +48,7 @@ export default function StudentDetailsDialog({ studentId, onClose }) {
           <span className="student-test-when"><ClipboardCheck size={15} aria-hidden="true" /><span><strong>{date(t.testedAt)}</strong><small>{branchName(t.branch)} · by {nameOf(t.enteredBy)}</small></span></span>
           {t.score != null ? <span className="placement-score" title="Score">{t.score}<small>/{t.maxScore || 55}</small></span> : <span className="placement-status is-awaiting">Awaiting result</span>}
           {t.level && <span className="placement-level" title="Recommended level">{t.level}</span>}
-          {t.purpose && <span className="placement-purpose" title="Purpose">{t.purpose}</span>}
+          {t.purpose && <span className="placement-purpose" title="Purpose">{t.purpose}</span>}{t.isOnline && <OnlineBadge />}{t.price !== undefined && <span className="placement-price" title="Price paid">{t.price > 0 ? `${money(t.price)} EGP` : 'Free'}</span>}
           {t.placed ? <span className="placement-status is-placed"><CircleCheck size={13} />Joined {t.placed.cycle.name}</span> : t.score != null && <span className="placement-status is-waiting"><Hourglass size={13} />Not placed yet</span>}
         </li>)}</ul> : <p className="student-tests-empty">No placement tests recorded for this student.</p>}
       </section>

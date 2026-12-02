@@ -139,7 +139,7 @@ try {
   assert(!free.errors.some(e => e.includes('Enter the level')));
   assert.deepEqual(preview.newUmbrellas, ['IELTS']);
 
-  const edits = Object.fromEntries(preview.rows.map(r => [r.id, { ...r, branch: 'MIAMI' }]));
+  const edits = Object.fromEntries(preview.rows.map(r => [r.id, { ...r, branch: 'MIAMI', isOnline: true }]));
   preview = ok(
     await req(path + '/review', 'POST', {
       previewToken: preview.previewToken,
@@ -188,6 +188,11 @@ try {
   assert.equal(await prisma.course.count({ where: { isPrivate: true, name: 'IELTS' } }), 0);
 
   const result = ok(await req(path + '/commit', 'POST', payload));
+  // Every cycle was marked online in the preview.
+  assert.equal(
+    await prisma.cycle.count({ where: { id: { in: result.cycles.map(c => c.id) }, isOnline: true, branch: 'MIAMI' } }),
+    result.cycles.length
+  );
   assert.equal(result.cycles.length, 3);
   assert.equal(result.enrolled, 4);
   assert.equal(result.created, 3);

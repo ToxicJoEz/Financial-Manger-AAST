@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Search, Users, BookOpen, CircleCheck, CircleAlert, Clock3, PlayCircle, Hourglass, Wallet, ChevronRight, ChevronDown } from 'lucide-react';
 import '../../styles/_sheet.scss';
 import { CalmRegion } from '../WorkspaceMotion';
+import { OnlineBadge } from '../PrivateBadge';
 import ApprovalBadge, { isNewCycle } from '../ApprovalBadge';
 
 // The Private sheet (admins and the main mod): like the old per-employee Excel sheets. Pick an employee on the left;
@@ -127,7 +128,7 @@ export default function SheetView({ params, refreshKey, onOpen, justAdded = [], 
                 <td className="c-date">{first ? (row.endDate ? day(row.endDate) : '') : ''}</td>
                 <td dir="auto" className="c-student">{row.student || <span className="muted">—</span>}{first && <ApprovalBadge record={row} justAdded={fresh} />}</td>
                 <td className="c-phone">{phones(row.mobile).map(n => <span key={n}>{n}</span>)}</td>
-                <td className="c-course">{first ? row.course : ''}</td>
+                <td className="c-course">{first ? <>{row.course}{row.isOnline && <> <OnlineBadge /></>}</> : ''}</td>
                 <td className="num c-hours">{first ? <span className="sheet-hours"><b>{row.hours ?? '—'}</b> h <i>×</i> <b>{row.rate != null ? money(row.rate) : '—'}</b>{row.hoursClosed && <small>closed</small>}</span> : <span className="muted">shared</span>}</td>
                 {/* The fee itself shows whether it is paid: green paid, red unpaid, amber part-paid, grey free. */}
                 <td className="num c-money">{row.student && <span className="sheet-fee" title={tone === 'partial' ? `${money(row.paid)} paid, ${money(row.due)} left` : label}><Pill tone={tone} Icon={TIcon}>{row.fee ? money(row.fee) : 'Free'}</Pill>{tone === 'partial' && <small>{money(row.due)} left</small>}</span>}</td>

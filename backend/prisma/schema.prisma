@@ -179,6 +179,8 @@ model Cycle {
   // Who created the cycle. A branch mod can only change cycles they created, until the main mod checks its money.
   createdById  String?
   name         String
+  // Taught online. The cycle still belongs to its branch; an online cycle has no room.
+  isOnline     Boolean  @default(false)
   venue        String?
   classStartTime String? // Local class time HH:mm
   classEndTime   String? // Local class time HH:mm
@@ -299,6 +301,8 @@ model PlacementTest {
   studentId   String
   student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   branch      String
+  // Taken online, for this branch.
+  isOnline    Boolean  @default(false)
   // Filled in by the testing office: the score (out of 55), the level they recommend and the test's purpose
   // (General English, IELTS, TOEFL, PTE). Empty while the test waits for its result.
   score       Float?
@@ -313,9 +317,30 @@ model PlacementTest {
   updatedBy   String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  payment     TestPayment?
 
   @@index([studentId])
   @@index([branch])
+}
+
+// What was paid for a placement test, in full, when it was created (no row: free). Counted in income and, when a
+// branch mod recorded it, in Checks. Kept if the student is later deleted for good; deleted with the test itself.
+model TestPayment {
+  id              String   @id @default(uuid())
+  placementTestId String?  @unique
+  placementTest   PlacementTest? @relation(fields: [placementTestId], references: [id], onDelete: SetNull)
+  studentId       String
+  studentName     String
+  branch          String
+  amountMinor     BigInt
+  paymentMethod   String   @default("UNSPECIFIED")
+  receiptNumber   String?
+  recordedBy      String
+  updatedBy       String?
+  paidAt          DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([branch, paidAt])
 }
 
 model Enrollment {

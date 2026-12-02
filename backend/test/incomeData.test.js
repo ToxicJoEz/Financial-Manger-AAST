@@ -36,6 +36,8 @@ test('Income uses actual payments, excludes archived finances and keeps retained
   assert.deepEqual(report.summary, {
     tuition: 1500,
     books: 0,
+    tests: 0,
+    testCount: 0,
     income: 1500,
     cycles: 1,
     students: 3,

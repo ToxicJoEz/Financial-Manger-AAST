@@ -312,7 +312,7 @@ export const getAssignmentReview = async (req, res, next) => {
         hours: true,
         courseId: true,
         instructor: { select: { id: true, name: true } },
-        course: { select: { id: true, name: true, branch: true, parentCourse: { select: { isPrivate: true } } } },
+        course: { select: { id: true, name: true, branch: true, isOnline: true, parentCourse: { select: { isPrivate: true } } } },
         submittedBy: { select: { username: true, firstName: true, lastName: true } }
       }
     });

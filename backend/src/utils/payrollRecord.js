@@ -54,6 +54,7 @@ export const earningView = earning => ({
   amountMinor: earning.amountMinor.toString(),
   amount: Number(earning.amountMinor) / 100,
   status: earning.batch?.status || 'UNPAID',
+  isOnline: Boolean(earning.course?.isOnline),
   startDate: earning.course?.startDate || null,
   students: (earning.course?.enrollments || []).map(e => e.student?.name).filter(Boolean)
 });

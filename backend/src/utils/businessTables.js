@@ -18,6 +18,7 @@ export const BUSINESS_TABLES = [
   'CourseInstructor',
   'InstructorCourseRate',
   'Enrollment',
+  'TestPayment',
   'PlacementTest',
   'Student',
   'Cycle',

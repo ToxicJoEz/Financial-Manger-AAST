@@ -4,9 +4,9 @@ title AAST Course Management
 cd /d "%~dp0"
 
 echo Checking development server ports...
-powershell -NoProfile -Command "$ports = @(5000,5175); foreach ($port in $ports) { $client = New-Object System.Net.Sockets.TcpClient; try { $client.Connect('localhost', $port); Write-Host ('Port ' + $port + ' is already in use. Stop the previous server before launching again.'); exit 1 } catch {} finally { $client.Dispose() } }"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\free-ports.ps1"
 if errorlevel 1 (
-  echo Startup cancelled. No existing processes were stopped.
+  echo Startup cancelled.
   pause
   exit /b 1
 )

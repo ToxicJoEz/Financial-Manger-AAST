@@ -186,7 +186,7 @@ async function planGroups(parentId, rows, numbers = {}) {
   const earlier = umbrellaIds.length
     ? await prisma.cycle.findMany({
         where: { parentCourseId: { in: umbrellaIds }, archivedAt: null },
-        select: { id: true, name: true, cycleNumber: true, branch: true, startDate: true, parentCourseId: true },
+        select: { id: true, name: true, cycleNumber: true, branch: true, isOnline: true, startDate: true, parentCourseId: true },
         orderBy: [{ startDate: 'desc' }, { name: 'asc' }],
         take: 500
       })
@@ -204,7 +204,7 @@ async function planGroups(parentId, rows, numbers = {}) {
               (!start || !c.startDate || c.startDate <= new Date(start + 'T00:00:00Z'))
           )
           .slice(0, 50)
-          .map(c => ({ id: c.id, name: c.name, cycleNumber: c.cycleNumber }))
+          .map(c => ({ id: c.id, name: c.name, cycleNumber: c.cycleNumber, isOnline: c.isOnline }))
       : [];
   }
   for (const group of groups) {
@@ -278,7 +278,7 @@ export const previewPrivateImport = async (req, res, next) => {
 };
 
 const studentFieldsEditable = ['name', 'mobile', 'amount'];
-const cycleFieldsEditable = ['startDate', 'endDate', 'hours', 'branch', 'hourlyRate', 'clearEndDate', 'umbrellaName'];
+const cycleFieldsEditable = ['startDate', 'endDate', 'hours', 'branch', 'hourlyRate', 'clearEndDate', 'umbrellaName', 'isOnline'];
 
 export const reviewPrivateImport = async (req, res, next) => {
   try {
@@ -473,6 +473,7 @@ export const commitPrivateImport = atomic(
               startDate: new Date(lead.startDate + 'T00:00:00Z')
             })),
             branch: lead.branch,
+            isOnline: lead.isOnline === true,
             startDate: new Date(lead.startDate + 'T00:00:00Z'),
             endDate: lead.endDate ? new Date(lead.endDate + 'T00:00:00Z') : null,
             isFinished,

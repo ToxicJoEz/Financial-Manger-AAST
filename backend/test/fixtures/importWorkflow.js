@@ -99,6 +99,8 @@ try {
   assert.equal(await prisma.cycle.count(), cycleCount);
   const body = {
     previewToken: p.previewToken,
+    isOnline: true,
+    venue: 'Room 1',
     cycleNumber: 1,
     branch: 'MIAMI',
     courseFee: 1800,
@@ -123,6 +125,8 @@ try {
   assert.equal(await prisma.cycle.count(), cycleCount);
   assert.equal((await request('/imports/course-ket/commit', 'POST', body, junior)).status, 403);
   const imported = ok(await request('/imports/course-ket/commit', 'POST', body));
+  const onlineCycle = await prisma.cycle.findUnique({ where: { id: imported.cycleId } });
+  assert(onlineCycle.isOnline && onlineCycle.venue === null, 'an online import has no room');
   assert.equal(imported.created, 1);
   const student = await prisma.student.findUnique({
     where: {

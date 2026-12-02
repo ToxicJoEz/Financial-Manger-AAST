@@ -7,6 +7,7 @@ export async function createExcelBuffer(report) {
   const names = {
     courses: 'Cycles',
     tuition: 'Student Tuition',
+    placements: 'Placement Tests',
     payroll: 'Instructor Payroll'
   };
   for (const data of report.sheets) {

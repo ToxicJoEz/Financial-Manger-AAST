@@ -5,7 +5,10 @@ import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { AnimatePresence, m } from 'framer-motion';
 import { ClipboardCheck, Plus, Search, Pencil, Trash2, UserPlus, UserCheck, X, AlertTriangle, ArrowRight, CircleCheck, Hourglass, CalendarDays, IdCard, FilePenLine, Users } from 'lucide-react';
-import PrivateBadge from '../components/PrivateBadge';
+import PrivateBadge, { OnlineBadge } from '../components/PrivateBadge';
+import PaymentFields from '../components/PaymentFields';
+import { money } from '../components/WorkspaceUI';
+import OnlineToggle from '../components/OnlineToggle';
 import { AuthContext } from '../context/AuthContext';
 import { PageHeading } from '../components/WorkspaceUI';
 import { MotionTab } from '../components/WorkspaceMotion';
@@ -40,6 +43,13 @@ function SmoothRegion({ transitionKey, children }) {
   </div>;
 }
 const TABS = [['awaiting', 'Awaiting result', FilePenLine, 'pay'], ['unplaced', 'Not placed yet', Hourglass, 'wait'], ['placed', 'Placed', CircleCheck, 'done'], ['all', 'All tests', ClipboardCheck, 'all']];
+// What the student paid for the test (0 when free), with the method and receipt, like tuition.
+function TestPrice({ value, onChange, prefix, locked = false }) {
+  return <fieldset className="placement-price-box" disabled={locked}>
+    <label>Price (EGP) *<input className="input-field" type="number" min="0" step="0.01" required placeholder="0 if free" value={value.price} onChange={e => onChange({ ...value, price: e.target.value })} /></label>
+    {locked ? <p className="muted">This money is recorded. Ask the main mod or an admin to change it.</p> : Number(value.price) > 0 && <PaymentFields prefix={prefix} value={value} onChange={onChange} />}
+  </fieldset>;
+}
 const Score = ({ test, max = 55 }) => test.score == null ? <span className="placement-score is-empty">—</span> : <span className="placement-score">{test.score}<small>/{max}</small></span>;
 
 export default function PlacementTests() {
@@ -99,7 +109,7 @@ export default function PlacementTests() {
               const done = t.score != null;
               return <tr key={t.id} className={(!t.placed && done && !t.student.registrationNumber ? 'is-missing-reg' : '') + (!done && !t.placed ? ' is-awaiting' : '')} style={{ '--row-delay': Math.min(i, 12) * 25 + 'ms' }}>
                 {manager && <td className="select-column">{done && !t.placed && <input type="checkbox" aria-label={'Select ' + t.student.name} checked={picked.includes(t.id)} onChange={() => setPicked(p => p.includes(t.id) ? p.filter(x => x !== t.id) : [...p, t.id])} />}</td>}
-                <td className="placements-when"><strong>{day(t.testedAt)}</strong><small>{branchName(t.branch)}</small></td>
+                <td className="placements-when"><strong>{day(t.testedAt)}</strong><small>{branchName(t.branch)}</small>{t.isOnline && <OnlineBadge />}{t.price !== undefined && <span className="placement-price">{t.price > 0 ? `${money(t.price)} EGP` : 'Free'}</span>}</td>
                 <td className="placements-student">{manager && !t.placed && !t.student.registrationNumber ? <button type="button" className="placements-name-button" title="Set a registration ID" onClick={() => setRegFor(t)}><strong dir="auto">{t.student.name}</strong></button> : <strong dir="auto">{t.student.name}</strong>}{t.student.registrationNumber ? <small className="placements-reg">Reg. {t.student.registrationNumber}</small> : <span className="placement-noreg"><IdCard size={12} />No registration ID{manager && !t.placed && <button type="button" className="text-button" onClick={() => setRegFor(t)}>Add ID</button>}</span>}{t.student.mobile && <small className="placements-phone">{t.student.mobile}</small>}<small className="placements-by">Created by {nameOf(t.enteredBy)}{t.resultBy ? ` · result by ${nameOf(t.resultBy)}` : ''}</small></td>
                 {/* Score, recommended level and purpose together. */}
                 <td className="placements-result">{done ? <div className="placement-result"><Score test={t} max={max} /><span className="placement-level" title="Recommended level">{t.level}</span>{t.purpose && <span className="placement-purpose" title="Purpose">{t.purpose}</span>}</div> : <span className="muted">No result yet</span>}</td>
@@ -117,7 +127,7 @@ export default function PlacementTests() {
     <AnimatePresence>{creating && <CreateTestDialog key="create" branches={data?.branches || []} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); if (status !== 'awaiting') setStatus('awaiting'); reload(); }} />}</AnimatePresence>
     <AnimatePresence>{editFor && <EditTestDialog key="edit" test={editFor} levels={data?.levels || []} purposes={data?.purposes || []} branches={data?.branches || []} max={max} onClose={() => setEditFor(null)} onSaved={() => { setEditFor(null); reload(); }} />}</AnimatePresence>
     <AnimatePresence>{resultFor && <ResultDialog key="result" test={resultFor} levels={data?.levels || []} purposes={data?.purposes || []} max={max} onClose={() => setResultFor(null)} onSaved={() => { setResultFor(null); reload(); }} />}</AnimatePresence>
-    <AnimatePresence>{removing && <Dialog key="remove" title="Delete test" onClose={() => setRemoving(null)}><div className="modal-content card placement-dialog"><h3><Trash2 size={18} />Delete <span dir="auto">{removing.student.name}</span>'s test?</h3><p className="muted">{removing.score != null ? `Score ${removing.score}/${max} · ${removing.level} · ` : 'No result yet · '}{branchName(removing.branch)}. The student stays; only this test is removed.</p><div className="payment-entry-actions"><button className="btn-secondary" onClick={() => setRemoving(null)}>Cancel</button><button className="btn-primary btn-danger-solid" onClick={() => remove(removing)}>Delete test</button></div></div></Dialog>}</AnimatePresence>
+    <AnimatePresence>{removing && <Dialog key="remove" title="Delete test" onClose={() => setRemoving(null)}><div className="modal-content card placement-dialog"><h3><Trash2 size={18} />Delete <span dir="auto">{removing.student.name}</span>'s test?</h3><p className="muted">{removing.score != null ? `Score ${removing.score}/${max} · ${removing.level} · ` : 'No result yet · '}{branchName(removing.branch)}. The student stays; only this test is removed.{removing.price > 0 ? ` Its ${money(removing.price)} EGP also leaves the income.` : ''}</p><div className="payment-entry-actions"><button className="btn-secondary" onClick={() => setRemoving(null)}>Cancel</button><button className="btn-primary btn-danger-solid" onClick={() => remove(removing)}>Delete test</button></div></div></Dialog>}</AnimatePresence>
     <AnimatePresence>{regFor && <RegistrationDialog key="reg" test={regFor} onClose={() => setRegFor(null)} onSaved={() => { setRegFor(null); reload(); }} />}</AnimatePresence>
     <AnimatePresence>{placing && <PlaceDialog key="place" test={placing} max={max} onClose={() => setPlacing(null)} onPick={cycle => { setEnrolling({ cycle, test: placing }); setPlacing(null); }} />}</AnimatePresence>
     <AnimatePresence>{bulk && !bulk.cycle && <PlaceDialog key="bulk-place" tests={bulk.tests} max={max} onClose={() => setBulk(null)} onPick={cycle => setBulk(b => ({ ...b, cycle }))} />}</AnimatePresence>
@@ -131,16 +141,17 @@ function CreateTestDialog({ branches, onClose, onSaved }) {
   // A new student is the usual case (walk-ins), so that tab comes first and opens by default.
   const [student, setStudent] = useState(null), [isNew, setIsNew] = useState(true);
   const [newStudent, setNewStudent] = useState({ name: '', mobile: '', registrationNumber: '' });
-  const [match, setMatch] = useState(null), [branch, setBranch] = useState(branches[0] || '');
+  const [match, setMatch] = useState(null), [branch, setBranch] = useState(branches[0] || ''), [isOnline, setIsOnline] = useState(false), [payment, setPayment] = useState({ price: '', paymentMethod: 'UNSPECIFIED', receiptNumber: '' });
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   async function save(e) {
     e?.preventDefault(); setError('');
     if (!student && !isNew) return setError('Choose the student, or create a new one.');
     if (isNew && !newStudent.name.trim()) return setError('Enter the student name.');
     if (!branch) return setError('Choose the branch.');
+    if (payment.price === '' || !(Number(payment.price) >= 0)) return setError('Enter the price of the test (0 if it is free).');
     setBusy(true);
     try {
-      const { data } = await axios.post('/placements', { branch, ...(isNew ? { newStudent } : { studentId: student.id }) });
+      const { data } = await axios.post('/placements', { branch, isOnline, ...payment, ...(isNew ? { newStudent } : { studentId: student.id }) });
       if (data.siblings?.length) toast(`Same phone as ${data.siblings.join(', ')}: saved as a separate student.`, { icon: 'ℹ️', duration: 7000 });
       toast.success('Test created. It waits for the testing office to add the result.');
       onSaved();
@@ -162,6 +173,8 @@ function CreateTestDialog({ branches, onClose, onSaved }) {
         {match && <div className="placement-match" role="alert"><AlertTriangle size={16} /><div><strong>This student already exists</strong><span dir="auto">{match.name} · {match.mobile || 'no phone'}{match.registrationNumber ? ' · ' + match.registrationNumber : ''}</span></div><button type="button" className="btn-sm btn-primary" onClick={() => { setStudent(match); setIsNew(false); setMatch(null); }}>Use this student</button></div>}
       </div> : <StudentSearch selected={student} onSelect={setStudent} />}
       <label>Branch *<CustomFilterDropdown allowClear={false} value={branch} onChange={setBranch} options={branches.map(b => ({ value: b, label: branchName(b) }))} placeholder="Choose branch" /></label>
+      <OnlineToggle checked={isOnline} onChange={setIsOnline} hint="The student takes the test online." />
+      <TestPrice prefix="new-test" value={payment} onChange={setPayment} />
       {error && <p className="alert-error" role="alert">{error}</p>}
       <div className="payment-entry-actions"><button type="button" className="btn-secondary" disabled={busy} onClick={onClose}>Cancel</button><button className="btn-primary" disabled={busy || (!student && !isNew)}>{busy ? 'Creating…' : 'Create test'}</button></div>
     </form>
@@ -189,7 +202,7 @@ function ResultDialog({ test, levels, purposes, max, onClose, onSaved }) {
   return <Dialog title={editing ? 'Edit result' : 'Enter result'} onClose={busy ? () => {} : onClose}>
     <form className="modal-content card placement-dialog" onSubmit={save}>
       <h3><FilePenLine size={18} />{editing ? 'Edit result' : 'Enter result'} · <span dir="auto">{test.student.name}</span></h3>
-      <p className="muted">{test.student.registrationNumber ? 'Reg. ' + test.student.registrationNumber + ' · ' : ''}{test.student.mobile || 'No phone'} · {branchName(test.branch)} · created {day(test.testedAt)}</p>
+      <p className="muted">{test.student.registrationNumber ? 'Reg. ' + test.student.registrationNumber + ' · ' : ''}{test.student.mobile || 'No phone'} · {branchName(test.branch)}{test.isOnline ? ' · Online' : ''} · created {day(test.testedAt)}</p>
       <div className="placement-fields">
         <label>Score (out of {max}) *<span className="placement-score-input"><input className="input-field" type="number" step="any" min="0" max={max} required autoFocus value={form.score} onChange={e => setForm(f => ({ ...f, score: capScore(e.target.value) }))} /><b>/ {max}</b></span></label>
         <label>Recommended level *<CustomFilterDropdown searchable allowClear={false} value={form.level} onChange={v => setForm(f => ({ ...f, level: v }))} options={levels.map(l => ({ value: l, label: l }))} placeholder="Choose level" /></label>
@@ -320,10 +333,13 @@ function BulkEnrollDialog({ cycle, tests, max, onClose, onDone }) {
 // Admins and the main mod: correct anything about a test at any time, placed or not: the student's name, phone and
 // registration ID, the branch, and the result (score out of 55, level, purpose).
 function EditTestDialog({ test, levels, purposes, branches, max, onClose, onSaved }) {
+  const { user } = useContext(AuthContext);
+  // Like tuition: once money is recorded, only admins and the main mod change it.
+  const priceLocked = !canSeePayroll(user) && test.price > 0;
   const cap = value => { if (value === '') return ''; const n = Number(value); return !Number.isFinite(n) ? '' : n > max ? String(max) : n < 0 ? '0' : value; };
   const [form, setForm] = useState({
     name: test.student.name || '', mobile: test.student.mobile || '', registrationNumber: test.student.registrationNumber || '',
-    branch: test.branch, score: test.score == null ? '' : cap(String(test.score)), level: test.level || '', purpose: test.purpose || ''
+    branch: test.branch, isOnline: Boolean(test.isOnline), price: String(test.price ?? 0), paymentMethod: test.paymentMethod || 'UNSPECIFIED', receiptNumber: test.receiptNumber || '', score: test.score == null ? '' : cap(String(test.score)), level: test.level || '', purpose: test.purpose || ''
   });
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const set = (key, value) => setForm(f => ({ ...f, [key]: value }));
@@ -337,7 +353,7 @@ function EditTestDialog({ test, levels, purposes, branches, max, onClose, onSave
       const student = test.student;
       if (form.name.trim() !== (student.name || '') || form.mobile.trim() !== (student.mobile || '') || form.registrationNumber.trim() !== (student.registrationNumber || ''))
         await axios.put('/students/' + student.id, { name: form.name.trim(), mobile: form.mobile.trim(), registrationNumber: form.registrationNumber.trim() });
-      await axios.put('/placements/' + test.id, { ...(form.branch !== test.branch ? { branch: form.branch } : {}), ...(anyResult ? { score: form.score, level: form.level, purpose: form.purpose } : {}) });
+      await axios.put('/placements/' + test.id, { isOnline: form.isOnline, ...(priceLocked ? {} : { price: form.price, paymentMethod: form.paymentMethod, receiptNumber: form.receiptNumber }), ...(form.branch !== test.branch ? { branch: form.branch } : {}), ...(anyResult ? { score: form.score, level: form.level, purpose: form.purpose } : {}) });
       toast.success('Saved');
       onSaved();
     } catch (err) { setError(err.response?.data?.error || 'The changes could not be saved.'); }
@@ -353,6 +369,8 @@ function EditTestDialog({ test, levels, purposes, branches, max, onClose, onSave
       </fieldset>
       <fieldset className="placement-edit-group"><legend>Test</legend>
         {branches.length > 1 && <label>Branch<CustomFilterDropdown allowClear={false} value={form.branch} onChange={v => set('branch', v)} options={branches.map(b => ({ value: b, label: branchName(b) }))} /></label>}
+        <OnlineToggle checked={form.isOnline} onChange={v => set('isOnline', v)} hint="The student takes the test online." />
+        <TestPrice prefix="edit-test" locked={priceLocked} value={form} onChange={setForm} />
         <div className="placement-fields">
           <label>Score (out of {max})<span className="placement-score-input"><input className="input-field" type="number" step="any" min="0" max={max} value={form.score} onChange={e => set('score', cap(e.target.value))} /><b>/ {max}</b></span></label>
           <label>Recommended level<CustomFilterDropdown searchable allowClear={false} value={form.level} onChange={v => set('level', v)} options={levels.map(l => ({ value: l, label: l }))} placeholder="Choose level" /></label>

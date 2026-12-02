@@ -64,7 +64,7 @@ export async function downloadEmployeeSalaryReport({ report, include, period, ge
   const section = ([key, title, note]) => {
     const list = rows.filter(r => r.status === key);
     const lines = list.length
-      ? list.map((r, i) => block('line' + (i % 2 ? ' odd' : ''), `<td class="cycle">${escape(r.cycle)}</td><td>${r.type}</td><td>${escape(r.branch)}</td><td>${date(r.startDate)}</td><td>${date(r.endDate)}</td><td class="num">${r.hours} h × ${egp(Math.round(r.rate * 100))}</td><td>${escape(r.batch || '—')}</td><td>${key === 'PAID' ? date(r.paidAt) : key === 'PROCESSING' ? 'Started ' + date(r.processingSince) : '—'}</td><td class="num amount">${egp(r.amountMinor)}</td>`))
+      ? list.map((r, i) => block('line' + (i % 2 ? ' odd' : ''), `<td class="cycle">${escape(r.cycle)}</td><td>${r.type}${r.isOnline ? ' · Online' : ''}</td><td>${escape(r.branch)}</td><td>${date(r.startDate)}</td><td>${date(r.endDate)}</td><td class="num">${r.hours} h × ${egp(Math.round(r.rate * 100))}</td><td>${escape(r.batch || '—')}</td><td>${key === 'PAID' ? date(r.paidAt) : key === 'PROCESSING' ? 'Started ' + date(r.processingSince) : '—'}</td><td class="num amount">${egp(r.amountMinor)}</td>`))
       : [block('line', `<td colspan="9" class="empty">No ${title.toLowerCase()} in this period.</td>`)];
     const heading = `<div class="sec-title"><b>${title}</b><i>${list.length} cycle${list.length === 1 ? '' : 's'} · ${note}</i></div>`
       + block('cols', '<th>Cycle</th><th>Type</th><th>Branch</th><th>Start</th><th>End</th><th class="num">Hours × rate</th><th>Payment batch</th><th>Payment date</th><th class="num">Amount (EGP)</th>');

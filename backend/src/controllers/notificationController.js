@@ -11,6 +11,7 @@ async function cycleDetails(notifications) {
       id: true,
       name: true,
       branch: true,
+      isOnline: true,
       approvalStatus: true,
       rejectionReason: true,
       createdById: true,
@@ -32,7 +33,7 @@ async function cycleDetails(notifications) {
         status: c.approvalStatus,
         courseId: c.id,
         rejectionReason: c.rejectionReason,
-        course: { name: c.name, branch: c.branch, parentCourse: c.parentCourse },
+        course: { name: c.name, branch: c.branch, isOnline: c.isOnline, parentCourse: c.parentCourse },
         submittedBy: name.has(c.createdById) ? { username: name.get(c.createdById) } : null
       }
     ])
@@ -58,7 +59,7 @@ async function requestDetails(notifications) {
           status: true,
           courseId: true,
           instructor: { select: { name: true } },
-          course: { select: { name: true, parentCourse: { select: { isPrivate: true } } } },
+          course: { select: { name: true, isOnline: true, parentCourse: { select: { isPrivate: true } } } },
           submittedBy: { select: { username: true } },
           resolvedBy: { select: { username: true } }
         }

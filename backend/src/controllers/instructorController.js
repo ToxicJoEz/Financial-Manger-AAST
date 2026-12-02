@@ -336,6 +336,7 @@ export const getEmployeeDetails = async (req, res) => {
                 isFinished: true,
                 archivedAt: true,
                 venue: true,
+                isOnline: true,
                 classStartTime: true,
                 classEndTime: true,
                 enrollments: { where: { deletedAt: null }, select: { student: { select: { id: true, name: true } } } },
@@ -556,7 +557,7 @@ export const getEmployeeSalaryReport = async (req, res, next) => {
       where: { instructorId: employee.id, amountMinor: { gt: 0n } },
       include: {
         batch: { include: { run: true } },
-        course: { select: { name: true, branch: true, startDate: true, endDate: true, parentCourse: { select: { isPrivate: true } } } }
+        course: { select: { name: true, branch: true, isOnline: true, startDate: true, endDate: true, parentCourse: { select: { isPrivate: true } } } }
       },
       orderBy: { createdAt: 'asc' }
     });
@@ -570,6 +571,7 @@ export const getEmployeeSalaryReport = async (req, res, next) => {
           status,
           cycle: e.course?.name || e.cycleName,
           type: (e.course?.parentCourse?.isPrivate ?? e.isPrivate) ? 'Private' : 'Group',
+          isOnline: Boolean(e.course?.isOnline),
           branch: e.course?.branch || e.branch,
           startDate: e.course?.startDate || null,
           endDate: e.course?.endDate || null,

@@ -84,6 +84,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 
 .private-course-badge {display:inline-flex;align-items:center;vertical-align:middle;margin-inline:8px;padding:3px 9px;border-radius:6px;border:1px solid #a78bfa66;background:#8b5cf618;color:#7c3aed;font-size:11px;font-weight:700;line-height:1.4;letter-spacing:.025em;white-space:nowrap;}
 .group-course-badge {display:inline-flex;align-items:center;vertical-align:middle;margin-inline:8px;padding:3px 9px;border-radius:6px;border:1px solid #10b98166;background:#10b98118;color:#047857;font-size:11px;font-weight:700;line-height:1.4;letter-spacing:.025em;white-space:nowrap;}
+.online-course-badge {display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin-inline:0 8px;padding:3px 9px;border-radius:6px;border:1px solid #0284c766;background:#0ea5e918;color:#0369a1;font-size:11px;font-weight:700;line-height:1.4;letter-spacing:.025em;white-space:nowrap;}
+.online-toggle {display:flex !important;flex-direction:row !important;align-items:center;gap:12px;padding:11px 14px;border:1px solid #dbe3ef;border-radius:12px;background:#fbfcfe;cursor:pointer;transition:border-color .2s,background .2s;
+  > svg {color:#7b8ca5;flex-shrink:0;transition:color .2s;}
+  > span {flex:1;min-width:0;display:grid;gap:2px;}
+  strong {font-size:13.5px;color:#22345a;} small {font-size:12px;font-weight:400;color:#6b7c96;}
+  input {position:absolute;opacity:0;width:1px;height:1px;}
+  i {position:relative;flex-shrink:0;width:40px;height:23px;border-radius:999px;background:#c8d2e1;transition:background .2s;
+    &::after {content:'';position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0f213833;transition:transform .2s;}
+  }
+  input:focus-visible + i {outline:2px solid #0284c7;outline-offset:2px;}
+  &.is-on {border-color:#0284c766;background:#f0f9ff;> svg {color:#0284c7;} i {background:#0284c7;} i::after {transform:translateX(17px);}}
+}
+.cycle-schedule-fields .online-toggle {grid-column:1 / -1;}
 .private-type-choice {display:flex;align-items:center;gap:10px;padding:14px;border:1px solid var(--border-color,#cbd5e1);border-radius:14px;margin:14px 0;}
 
 .cycle-facts .cycle-private-books {display:block;margin-top:5px;font-size:11px;line-height:1.4;}

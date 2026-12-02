@@ -8,6 +8,7 @@ import '../styles/_excelExport.scss';
 const titles = {
   courses: 'Cycles',
   tuition: 'Student tuition',
+  placements: 'Placement test payments',
   payroll: "Employee payroll"
 };
 function ExportSelect({

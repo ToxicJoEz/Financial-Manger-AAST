@@ -20,6 +20,7 @@ export const exportOptions = async (req, res, next) => {
         parentCourse: { select: { isPrivate: true } },
         name: true,
         branch: true,
+        isOnline: true,
         archivedAt: true
       },
       orderBy: {
@@ -41,7 +42,7 @@ export const exportOptions = async (req, res, next) => {
       : [];
     res.set('Cache-Control', 'no-store').json({
       sheets: allowedSheets(req.user),
-      courses: courses.map(c => ({ ...c, name: privateLabel(c.name, c.parentCourse?.isPrivate) })),
+      courses: courses.map(c => ({ ...c, name: privateLabel(c.name, c.parentCourse?.isPrivate, c.isOnline) })),
       branches: [...new Set([...courses, ...snapshots].map(row => row.branch))].sort()
     });
   } catch (error) {
@@ -238,7 +239,14 @@ export const prepareExport = async (req, res, next) => {
           }
         ]
       });
-      const data = buildExport(courses, req.user, sheets, filters);
+      const testPayments = Object.hasOwn(sheets, 'placements')
+        ? await tx.testPayment.findMany({
+            where: filters.branch ? { branch: filters.branch } : {},
+            orderBy: [{ paidAt: 'desc' }, { id: 'asc' }],
+            take: 20001
+          })
+        : [];
+      const data = buildExport(courses, req.user, sheets, filters, testPayments);
       if (data.reduce((sum, sheet) => sum + sheet.rows.length, 0) > 20000)
         throw Object.assign(new Error('Export exceeds 20,000 rows. Narrow the filters.'), {
           status: 413

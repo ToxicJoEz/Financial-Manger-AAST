@@ -40,7 +40,7 @@ const send = (res, error, fallback) => {
   res.status(error.status || 500).json({ error: error.status ? error.message : fallback });
 };
 const cycleSelect = {
-  id: true, name: true, branch: true, startDate: true, endDate: true, classStartTime: true, classEndTime: true, venue: true,
+  id: true, name: true, branch: true, startDate: true, endDate: true, classStartTime: true, classEndTime: true, venue: true, isOnline: true,
   details: true, totalHours: true, isFinished: true,
   parentCourse: { select: { id: true, name: true, isPrivate: true } }
 };

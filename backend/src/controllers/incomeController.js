@@ -1,11 +1,13 @@
 import { canSeePayroll, cycleBranchWhere } from '../utils/access.js';
 import prisma from '../db/prisma.js';
 import { incomeReport } from '../utils/incomeData.js';
+import { testPaymentsIn } from '../utils/testPayments.js';
 const incomeCycleSelect = {
   id: true,
   parentCourseId: true,
   name: true,
   branch: true,
+  isOnline: true,
   startDate: true,
   endDate: true,
   archivedAt: true,
@@ -79,17 +81,21 @@ export const getIncome = async (req, res, next) => {
         select: incomeCycleSelect,
         orderBy: [{ startDate: 'asc' }, { name: 'asc' }]
       });
+      const tests = await testPaymentsIn(tx, period.months, branch);
       const undatedCycles = await tx.cycle.count({ where: { startDate: null, ...branch } });
       // Each month on its own, in order, for the month-by-month sections of a range or year.
       const months =
         period.kind === 'month'
           ? undefined
           : period.months.map(month => {
-              const report = incomeReport(cycles.filter(c => c.startDate.toISOString().slice(0, 7) === month));
-              return { month, summary: report.summary, cycles: report.cycles };
+              const report = incomeReport(
+                cycles.filter(c => c.startDate.toISOString().slice(0, 7) === month),
+                tests.filter(t => t.month === month)
+              );
+              return { month, summary: report.summary, cycles: report.cycles, tests: report.tests };
             });
       return {
-        ...incomeReport(cycles),
+        ...incomeReport(cycles, tests),
         period: { kind: period.kind, from: period.from, to: period.to },
         month: period.kind === 'month' ? period.from : undefined,
         months,
@@ -120,13 +126,14 @@ export const getYearlyOverview = async (req, res, next) => {
           where: { status: 'PAID', actualPaymentDate: { gte: from, lt: to } },
           select: { instructorId: true, earnings: { select: { amountMinor: true, courseId: true } } }
         });
-        const income = incomeReport(cycles).summary;
+        const tests = await testPaymentsIn(tx, [`${year}-01`, ...Array.from({ length: 11 }, (_, i) => `${year}-${String(i + 2).padStart(2, '0')}`)], cycleBranchWhere(req.user));
+        const income = incomeReport(cycles, tests).summary;
         const minor = batches.reduce((sum, b) => sum + b.earnings.reduce((n, e) => n + e.amountMinor, 0n), 0n);
         if (minor > BigInt(Number.MAX_SAFE_INTEGER))
           throw Object.assign(new Error('Payroll exceeds the supported reporting range.'), { status: 400 });
         return {
           year,
-          income: { tuition: income.tuition, books: income.books, total: income.income },
+          income: { tuition: income.tuition, books: income.books, tests: income.tests, total: income.income },
           payroll: {
             totalPaid: Number(minor) / 100,
             instructorsPaid: new Set(batches.map(b => b.instructorId)).size,

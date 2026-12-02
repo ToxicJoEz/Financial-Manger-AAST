@@ -16,7 +16,7 @@ export function setBranches(rows) {
   const active = rows.filter(r => r.active);
   BRANCHES.splice(0, BRANCHES.length, ...active.map(r => r.code));
   BRANCH_OPTIONS.splice(0, BRANCH_OPTIONS.length, ...active.map(r => ({ label: r.code, value: r.code })));
-  ALL_BRANCH_OPTIONS.splice(0, ALL_BRANCH_OPTIONS.length, ...rows.map(r => ({ label: r.active ? r.code : `${r.code} (deleted)`, value: r.code })));
+  ALL_BRANCH_OPTIONS.splice(0, ALL_BRANCH_OPTIONS.length, ...rows.map(r => ({ label: r.active ? r.code : r.code.startsWith('ONLINE-OLD') ? r.name : `${r.code} (deleted)`, value: r.code })));
   BRANCH_INFO.clear();
   for (const r of rows) BRANCH_INFO.set(r.code, r);
 }

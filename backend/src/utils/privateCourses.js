@@ -87,7 +87,10 @@ export async function assertPrivateSeat(course) {
 // Book prices come from the cycle's umbrella.
 export const cycleBookPrice = cycle => cycle.parentCourse?.bookPrice || 0;
 
-export const privateLabel = (name, isPrivate) => (isPrivate ? `${name} (Private)` : name);
+export const privateLabel = (name, isPrivate, isOnline = false) => {
+  const tags = [isPrivate && 'Private', isOnline && 'Online'].filter(Boolean);
+  return tags.length ? `${name} (${tags.join(', ')})` : name;
+};
 
 // Linking a new cycle as the next level of an earlier one: same umbrella and same branch.
 // Returns the link fields to save; a cycle without a previous level starts its own chain.

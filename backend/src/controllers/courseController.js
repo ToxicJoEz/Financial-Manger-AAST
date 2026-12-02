@@ -153,13 +153,16 @@ async function cycleFilters(user, q) {
     ...(manager ? {} : { archivedAt: null, parentCourse: { archivedAt: null } }),
     ...cycleBranchWhere(user)
   };
-  const keys = ['parentCourseId', 'section', 'search', 'branch', 'status', 'from', 'to', 'page', 'pageSize', 'ids'];
+  const keys = ['parentCourseId', 'section', 'search', 'branch', 'status', 'from', 'to', 'page', 'pageSize', 'ids', 'online'];
   if (keys.some(key => q[key] !== undefined && typeof q[key] !== 'string'))
     throw Object.assign(new Error('Invalid filters.'), { status: 400 });
   const parentCourseId = q.parentCourseId || null;
   // "group" or "private": every cycle of that section of Courses.
   if (q.section && !['group', 'private'].includes(q.section))
     throw Object.assign(new Error('Invalid section.'), { status: 400 });
+  // "yes": online cycles only; "no": the others.
+  if (q.online && !['yes', 'no'].includes(q.online))
+    throw Object.assign(new Error('Invalid online filter.'), { status: 400 });
   const status = q.status || '';
   if (!CYCLE_STATUSES.includes(status)) throw Object.assign(new Error('Invalid status filter.'), { status: 400 });
   if (!manager && status === 'archived')
@@ -225,6 +228,7 @@ async function cycleFilters(user, q) {
         ]
       : []),
     ...(q.branch ? [{ branch: q.branch }] : []),
+    ...(q.online ? [{ isOnline: q.online === 'yes' }] : []),
     ...(range ? [{ startDate: range }] : [])
   ];
   // Just-added cycles, by id: shown on top right after creating them, whatever the other filters are.
@@ -395,7 +399,7 @@ export const createCourse = atomic(async (req, res, next) => {
       await prisma.enrollment.create({ data: { courseId: cycle.id, studentId, amountPaid: 0 } });
     await logAction(
       'CREATE_CYCLE',
-      `Created ${cycle.name} (${cycle.branch}) under ${parent.code || parent.name}${link.previousCycleId ? ' as a next level' : ''}${carried.length ? `; ${carried.length} students carried over unpaid` : ''}${cycle.approvalStatus === 'PENDING' ? '; waiting for approval' : ''}`,
+      `Created ${cycle.name} (${cycle.branch}${cycle.isOnline ? ', online' : ''}) under ${parent.code || parent.name}${link.previousCycleId ? ' as a next level' : ''}${carried.length ? `; ${carried.length} students carried over unpaid` : ''}${cycle.approvalStatus === 'PENDING' ? '; waiting for approval' : ''}`,
       req.user.username
     );
     await requestCycleApproval(cycle, req.user);
@@ -503,7 +507,7 @@ export const updateCourse = atomic(async (req, res, next) => {
       data,
       include: { parentCourse: true }
     });
-    await logAction('UPDATE_CYCLE', `Updated ${updated.name}; financial snapshots retained.`, req.user.username);
+    await logAction('UPDATE_CYCLE', `Updated ${updated.name}${updated.isOnline !== cycle.isOnline ? (updated.isOnline ? '; marked online' : '; no longer online') : ''}; financial snapshots retained.`, req.user.username);
     res.json(hidePayroll(updated, req.user));
   } catch (error) {
     if (error.status) return res.status(error.status).json({ error: error.message });
@@ -1417,6 +1421,7 @@ export const getCyclesOverview = async (req, res, next) => {
           name: true,
           branch: true,
           totalHours: true,
+          isOnline: true,
           isFinished: true,
           updatedAt: true,
           parentCourseId: true,
@@ -1483,6 +1488,7 @@ export const getCyclesSheet = async (req, res) => {
         name: true,
         branch: true,
         cycleNumber: true,
+        isOnline: true,
         startDate: true,
         endDate: true,
         totalHours: true,
@@ -1547,6 +1553,7 @@ export const getCyclesSheet = async (req, res) => {
             cycleId: cycle.id,
             cycleName: cycle.name,
             course,
+            isOnline: cycle.isOnline,
             branch: cycle.branch,
             startDate: cycle.startDate,
             endDate: cycle.endDate,
@@ -1574,6 +1581,7 @@ export const getCyclesSheet = async (req, res) => {
             cycleId: cycle.id,
             cycleName: cycle.name,
             course,
+            isOnline: cycle.isOnline,
             branch: cycle.branch,
             startDate: cycle.startDate,
             endDate: cycle.endDate,

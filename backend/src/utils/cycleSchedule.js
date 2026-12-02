@@ -8,6 +8,12 @@ export function cycleSchedule(body, previous = {}) {
     result.venue = body.venue?.trim() || null;
     if (result.venue?.length > 160) fail('Venue must be 160 characters or fewer.');
   }
+  if (body.isOnline !== undefined) {
+    if (typeof body.isOnline !== 'boolean') fail('Choose whether the cycle is online.');
+    result.isOnline = body.isOnline;
+  }
+  // An online cycle has no room.
+  if (result.isOnline ?? previous.isOnline) result.venue = null;
   for (const key of ['classStartTime', 'classEndTime'])
     if (body[key] !== undefined) {
       const value = body[key];

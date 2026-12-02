@@ -87,6 +87,7 @@ function CourseCard({ cycle, students, to, children, heading = 'h2' }) {
       <div className="my-tags">
         <span className="my-branch" style={{ '--branch-color': getBranchColor(cycle.branch) }}>{cycle.branch}</span>
         <span className={'my-kind ' + (cycle.parentCourse?.isPrivate ? 'is-private' : 'is-group')}>{cycle.parentCourse?.isPrivate ? 'Private' : 'Group'}</span>
+        {cycle.isOnline && <span className="my-kind is-online">Online</span>}
         {cycle.parentCourse?.name && <span className="my-umbrella">{cycle.parentCourse.name}</span>}
       </div>
     </div>
@@ -94,7 +95,7 @@ function CourseCard({ cycle, students, to, children, heading = 'h2' }) {
       <div className="my-facts">
         <Fact icon={CalendarDays} tone="blue" label="Dates" value={dateRange(cycle.startDate, cycle.endDate)} />
         <Fact icon={Clock3} tone="violet" label="Class time" value={classTimeLabel(cycle) || 'Not set'} />
-        <Fact icon={MapPin} tone="amber" label="Room" value={cycle.venue || 'Not set'} />
+        <Fact icon={MapPin} tone="amber" label="Room" value={cycle.isOnline ? '—' : cycle.venue || 'Not set'} />
         <Fact icon={Users} tone="teal" label="Students" value={students} />
       </div>
       {children}

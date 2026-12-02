@@ -123,6 +123,7 @@ const Courses = () => {
   const [filterName, setFilterName] = useState('');
   // Starts from the branch picked on the Courses page, and keeps it in step.
   const [filterBranch, setFilterBranch] = useState(() => (branchScope || (user.role === 'user' && !String(user.branches || '').split(',').includes(getCourseBranch())) ? '' : getCourseBranch()));
+  const [filterOnline, setFilterOnline] = useState('');
   useEffect(() => { if (!branchScope) setCourseBranch(filterBranch); }, [filterBranch, branchScope]);
   const [filterStatus, setFilterStatus] = useState(''); // '', 'active', 'finished'
 
@@ -191,16 +192,16 @@ const Courses = () => {
       if (request === dataRequest.current) setLoading(false);
     }
   };
-  listParams.current = { parentCourseId: parentId, section: !parentId && section ? section : undefined, page, pageSize: PAGE_SIZE, search: query || undefined, branch: filterBranch || undefined, status: filterStatus || undefined };
+  listParams.current = { parentCourseId: parentId, section: !parentId && section ? section : undefined, page, pageSize: PAGE_SIZE, search: query || undefined, branch: filterBranch || undefined, online: filterOnline || undefined, status: filterStatus || undefined };
   useEffect(() => {
     const t = setTimeout(() => setQuery(filterName.trim()), 300);
     return () => clearTimeout(t);
   }, [filterName]);
-  useEffect(() => { setPage(1); setSelectedCycleIds([]); }, [query, filterBranch, filterStatus, parentId, section]);
+  useEffect(() => { setPage(1); setSelectedCycleIds([]); }, [query, filterBranch, filterOnline, filterStatus, parentId, section]);
   useEffect(() => {
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parentId, section, page, query, filterBranch, filterStatus]);
+  }, [parentId, section, page, query, filterBranch, filterOnline, filterStatus]);
   // Just-added cycles that are not on the page shown (another page, another tab or filter) are pinned on top.
   useEffect(() => {
     const missing = justAdded.filter(id => !courses.some(c => c.id === id));
@@ -222,7 +223,7 @@ const Courses = () => {
   const showJustAdded = (ids, branch) => {
     addJustAdded(ids);
     if (shownView === 'sheet') {
-      setFilterName(''); setFilterStatus(''); setDateRangeStart(''); setDateRangeEnd('');
+      setFilterName(''); setFilterStatus(''); setFilterOnline(''); setDateRangeStart(''); setDateRangeEnd('');
       if (filterBranch && branch && filterBranch !== branch) setFilterBranch(branch);
     }
     setTimeout(() => document.querySelector('.is-just-added')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 700);
@@ -247,7 +248,7 @@ const Courses = () => {
     setName(course.cycleNumber == null ? '' : String(course.cycleNumber + 1));
     setBranch(course.branch);
     setDetails(course.details || '');
-    setSchedule({ venue: course.venue || '', classStartTime: course.classStartTime || '', classEndTime: course.classEndTime || '' });
+    setSchedule({ isOnline: Boolean(course.isOnline), venue: course.venue || '', classStartTime: course.classStartTime || '', classEndTime: course.classEndTime || '' });
     setTotalHours(course.totalHours ?? '');
     setCourseFee(course.courseFee ?? '');
     const lead = course.instructors?.[0];
@@ -286,7 +287,7 @@ const Courses = () => {
     setEditSaving(true);
     try {
       await axios.put(`/cycles/${editingCourse.id}`, {
-        venue: editingCourse.venue, classStartTime: editingCourse.classStartTime, classEndTime: editingCourse.classEndTime,
+        isOnline: Boolean(editingCourse.isOnline), venue: editingCourse.venue, classStartTime: editingCourse.classStartTime, classEndTime: editingCourse.classEndTime,
         cycleNumber: editingCourse.cycleNumber,
         branch: editingCourse.branch,
         details: editingCourse.details,
@@ -465,10 +466,11 @@ const Courses = () => {
       toast.error(error.response?.data?.error || error.response?.data?.message || 'Failed to remove student');
     }finally{removalBusy.current=false;setRemovalSaving(false);}
   };
-  const isAnyFilterActive = Boolean(filterName || filterBranch || filterStatus);
+  const isAnyFilterActive = Boolean(filterName || filterBranch || filterOnline || filterStatus);
   const clearAllFilters = () => {
     setFilterName('');
     setFilterBranch('');
+    setFilterOnline('');
     setFilterStatus('');
   };
 
@@ -757,6 +759,7 @@ const Courses = () => {
           <div className="search-field"><Search size={17} /><input aria-label="Search cycles" placeholder="Search cycles, employees, branches, students or phone…" value={filterName} onChange={e => setFilterName(e.target.value)} /></div>
 
           <div className="filter-select"><CustomFilterDropdown value={filterBranch} onChange={setFilterBranch} options={branchOptions} placeholder="All branches" /></div>
+          <div className="filter-select"><CustomFilterDropdown value={filterOnline} onChange={setFilterOnline} options={[{ value: 'yes', label: 'Online only' }, { value: 'no', label: 'Not online' }]} placeholder="Online or not" /></div>
           <div className="flex items-center gap-2 text-xs text-slate-600 bg-white border border-slate-200 rounded-md px-3 py-2">
             <span>Range:</span>
             <input type="date" aria-label="Start date from" value={dateRangeStart} onChange={e => setDateRangeStart(e.target.value)} className="bg-transparent border-none text-xs" />
@@ -789,8 +792,8 @@ const Courses = () => {
         )}
         {/* Switching to or from the sheet fades like the other views. */}
         <MotionRegion transitionKey={shownView === 'sheet' ? 'sheet' : 'cycles'}>
-        {shownView === 'sheet' ? <SheetView params={{ parentCourseId: parentId || undefined, search: query || undefined, branch: filterBranch || undefined, status: filterStatus || undefined, from: dateRangeStart || undefined, to: dateRangeEnd || undefined }} refreshKey={sheetRefresh} onOpen={openSheetCycle} justAdded={justAdded} focus={sheetFocus} /> : <>
-        <MotionRegion transitionKey={shownView + ':' + filterStatus + ':' + filterBranch}>
+        {shownView === 'sheet' ? <SheetView params={{ parentCourseId: parentId || undefined, search: query || undefined, branch: filterBranch || undefined, online: filterOnline || undefined, status: filterStatus || undefined, from: dateRangeStart || undefined, to: dateRangeEnd || undefined }} refreshKey={sheetRefresh} onOpen={openSheetCycle} justAdded={justAdded} focus={sheetFocus} /> : <>
+        <MotionRegion transitionKey={shownView + ':' + filterStatus + ':' + filterBranch + ':' + filterOnline}>
 
         {shownView === 'grid' ? <div className="course-grid">{justAddedExtra.length > 0 && <><div className="just-added-label">Just added · {justAddedExtra.length}</div>{justAddedExtra.map(renderTile)}</>}{chainGroups.map(group => group.length > 1 ? <div className="level-chain" key={'chain-' + group[0].id}><div className="level-chain-label"><Link2 size={14} />{group.length} linked levels · {chainTitle(group)}</div><div className="level-chain-cards">{group.map(renderTile)}</div></div> : renderTile(group[0]))}</div> : <div className="table-scroll"><table className="data-table course-ledger"><thead><tr><th className="select-column">{canSelectCycles && <input type="checkbox" aria-label="Select all" checked={selectedCycleIds.length === filteredCourses.length && filteredCourses.length > 0} onChange={toggleSelectAll} />}</th><th>Course</th><th>Branch</th><th>Teaching team</th><th>Students</th><th>Hours</th><th>Status</th><th aria-label="Details" /></tr></thead>{justAddedExtra.length > 0 && <tbody className="just-added-rows"><tr className="just-added-label-row"><td colSpan={8}>Just added · {justAddedExtra.length}</td></tr>{justAddedExtra.map(renderRow)}</tbody>}{chainGroups.map(group => <tbody key={'rows-' + group[0].id} className={group.length > 1 ? 'level-chain-rows' : undefined}>{group.length > 1 && <tr className="level-chain-head"><td colSpan={8}><Link2 size={13} />{group.length} linked levels · {chainTitle(group)}</td></tr>}{group.map(renderRow)}{group.length > 1 && <tr className="level-chain-gap" aria-hidden="true"><td colSpan={8} /></tr>}</tbody>)}</table></div>}
 
@@ -817,7 +820,7 @@ const Courses = () => {
 
       {/* Add Course Modal */}
 
-      <AnimatePresence>{user.role !== 'user' && importOpen && parentCourse && <CycleImportDialog parent={parentCourse} instructors={instructorsList} manager={user.role !== 'user'} onClose={() => setImportOpen(false)} onImported={() => { setFilterName(''); setFilterBranch(''); setFilterStatus(''); return fetchData(); }} onSaved={async result => { setImportOpen(false); setFilterName(''); setFilterBranch(''); setFilterStatus(''); addJustAdded([result.cycleId]); await fetchData(); setExpandedCourse(result.cycleId); toast.success(`${result.cycleName} imported`); }} />}</AnimatePresence>
+      <AnimatePresence>{user.role !== 'user' && importOpen && parentCourse && <CycleImportDialog parent={parentCourse} instructors={instructorsList} manager={user.role !== 'user'} onClose={() => setImportOpen(false)} onImported={() => { setFilterName(''); setFilterBranch(''); setFilterOnline(''); setFilterStatus(''); return fetchData(); }} onSaved={async result => { setImportOpen(false); setFilterName(''); setFilterBranch(''); setFilterOnline(''); setFilterStatus(''); addJustAdded([result.cycleId]); await fetchData(); setExpandedCourse(result.cycleId); toast.success(`${result.cycleName} imported`); }} />}</AnimatePresence>
       <AnimatePresence>{isAddModalOpen && <Dialog title="Create cycle" onClose={() => setIsAddModalOpen(false)}>
 
           <div className="modal-content card max-w-lg w-full relative">

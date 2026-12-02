@@ -25,7 +25,7 @@ const STATES = [
   ['', 'All']
 ];
 const stateLabels = { UNCHECKED: 'Unchecked', CHECKED: 'Checked', CHANGED: 'Changed after check' };
-const typeLabels = { PAYMENT: 'Tuition payment', REFUND: 'Refund', ADJUSTMENT: 'Correction', REVERSAL: 'Reversal', BOOK: 'Books', BOOK_UNDONE: 'Books (undone)' };
+const typeLabels = { PAYMENT: 'Tuition payment', REFUND: 'Refund', ADJUSTMENT: 'Correction', REVERSAL: 'Reversal', BOOK: 'Books', BOOK_UNDONE: 'Books (undone)', TEST: 'Placement test' };
 const methodLabels = { CASH: 'Cash', ONLINE: 'Online', CARD: 'Card', UNSPECIFIED: '' };
 const keyOf = item => `${item.kind}:${item.id}`;
 
@@ -103,7 +103,7 @@ export default function MoneyChecks() {
   const summary = data?.summary;
   return <div className={`money-checks${loading && data ? ' is-refreshing' : ''}`}>
     <div className="money-checks-intro">
-      <div><h2><ClipboardCheck size={20} />Branch money checks</h2><p>Every tuition payment, refund, correction and book payment on a branch's cycles stays unchecked until it is confirmed against the paperwork. Pick a branch, select records and mark them checked.</p></div>
+      <div><h2><ClipboardCheck size={20} />Branch money checks</h2><p>Every tuition payment, refund, correction, book payment and placement test payment in a branch stays unchecked until it is confirmed against the paperwork. Pick a branch, select records and mark them checked.</p></div>
     </div>
     <div className="money-check-branches" role="tablist" aria-label="Branch">{CHECKED_BRANCHES.map(b => <button key={b} type="button" role="tab" aria-selected={b === branch} className={b === branch ? 'active' : ''} style={{ '--branch-color': getBranchColor(b) }} onClick={() => { setParams({ branch: b }); setSelected([]); }}>{branchName(b)}{waiting[b] > 0 && <span>{waiting[b]}</span>}</button>)}</div>
     {summary && <div className="metric-grid money-check-metrics">
@@ -114,7 +114,7 @@ export default function MoneyChecks() {
     <div className="panel payroll-controls money-check-controls">
       <div className="payroll-status-tabs">{STATES.map(([value, label]) => <button key={value} type="button" className={status === value ? 'active' : ''} aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</button>)}</div>
       <div className="filter-toolbar">
-        <div className="search-field"><Search size={16} /><input aria-label="Search money records" placeholder="Find a student, cycle or receipt…" value={search} onChange={e => setSearch(e.target.value)} /></div>
+        <div className="search-field"><Search size={16} /><input aria-label="Search money records" placeholder="Find a student, course, test or receipt…" value={search} onChange={e => setSearch(e.target.value)} /></div>
         <label className="money-check-date">From<DateInput value={from} max={to || undefined} onChange={e => setFrom(e.target.value)} /></label>
         <label className="money-check-date">To<DateInput value={to} min={from || undefined} onChange={e => setTo(e.target.value)} /></label>
         {(from || to) && <button type="button" className="text-button" onClick={() => { setFrom(''); setTo(''); }}>Clear dates</button>}

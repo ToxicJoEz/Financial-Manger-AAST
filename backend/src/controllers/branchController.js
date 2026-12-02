@@ -72,7 +72,9 @@ export const createBranch = atomic(async (req, res, next) => {
     const name = cleanName(req.body.name),
       code = codeFrom(req.body.code || name);
     if (!code || code.length < 2) fail('Use letters or numbers in the branch name.');
-    if (code.endsWith('-DELETED')) fail('Choose another name.');
+    if (code.endsWith('-DELETED') || code.endsWith('-OLD')) fail('Choose another name.');
+    // Online is a tag on a cycle or a test now, not a branch.
+    if (code === 'ONLINE') fail('Online is not a branch any more. Mark the cycle as online instead.');
     if (await prisma.branch.findUnique({ where: { code } }))
       fail(`A branch with the code ${code} already exists (including deleted branches).`, 409);
     const color = COLOR.test(req.body.color || '') ? req.body.color : '#475569';
@@ -186,19 +188,24 @@ export const deleteBranch = atomic(
       const impact = await impactOf(branch.code);
       let message;
       if (req.body.mode === 'KEEP') {
-        // The data stays, renamed to <CODE>-DELETED so nothing is lost and nothing new is added to it.
-        let keptAs = `${branch.code}-DELETED`;
+        // The data stays, renamed to <CODE>-DELETED so nothing is lost and nothing new is added to it. The Online
+        // branch, replaced by the Online tag, is kept as "Online - old".
+        const old = branch.code === 'ONLINE';
+        const keptCode = `${branch.code}-${old ? 'OLD' : 'DELETED'}`;
+        let keptAs = keptCode;
         for (let n = 2; await prisma.branch.findUnique({ where: { code: keptAs } }); n++)
-          keptAs = `${branch.code}-DELETED-${n}`;
+          keptAs = `${keptCode}-${n}`;
         await prisma.cycle.updateMany({ where: { branch: branch.code }, data: { branch: keptAs } });
         await prisma.payrollEarning.updateMany({ where: { branch: branch.code }, data: { branch: keptAs } });
         await prisma.moneyCheck.updateMany({ where: { branch: branch.code }, data: { branch: keptAs } });
         await prisma.payrollRecord.updateMany({ where: { branch: branch.code }, data: { branch: keptAs } });
+        await prisma.placementTest.updateMany({ where: { branch: branch.code }, data: { branch: keptAs } });
+        await prisma.testPayment.updateMany({ where: { branch: branch.code }, data: { branch: keptAs } });
         await detach(branch.code, keptAs);
         await prisma.branch.create({
           data: {
             code: keptAs,
-            name: `${branch.name} (deleted)`,
+            name: old ? `${branch.name} - old` : `${branch.name} (deleted)`,
             color: branch.color,
             sortOrder: branch.sortOrder,
             deletedAt: new Date(),
@@ -237,6 +244,8 @@ export const deleteBranch = atomic(
           select: { id: true }
         });
         await prisma.student.deleteMany({ where: { id: { in: orphans.map(s => s.id) } } });
+        await prisma.testPayment.deleteMany({ where: { branch: branch.code } });
+        await prisma.placementTest.deleteMany({ where: { branch: branch.code } });
         await prisma.moneyCheck.deleteMany({ where: { branch: branch.code } });
         await detach(branch.code, null);
         await prisma.branch.delete({ where: { code: branch.code } });

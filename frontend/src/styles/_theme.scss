@@ -83,7 +83,7 @@ button, input, select, textarea { font-family: inherit; }
   border-radius: var(--radius-sm);
 }
 .course-tile-top .status-badge, .activity-course .status-badge { font-size: 11px !important; padding: 5px 8px; }
-.private-course-badge, .group-course-badge { font-size: 11px !important; font-weight: 700; }
+.private-course-badge, .group-course-badge, .online-course-badge { font-size: 11px !important; font-weight: 700; }
 .currency, .number.currency, .balance-amount, .metric-value, .payroll-instructor-amount, .payroll-day-total strong,
 .tuition-meter-amount strong, .cycle-card-students strong {
   font-variant-numeric: tabular-nums;

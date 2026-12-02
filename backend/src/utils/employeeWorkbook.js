@@ -1,5 +1,5 @@
 import { checkZip, importError } from './importWorkbook.js';
-import { employeeName, employeeNumber } from './employees.js';
+import { EMPLOYEE_BRANCHES, employeeName, employeeNumber } from './employees.js';
 const header = value =>
   employeeName(value)
     .replace(/[أإآ]/g, 'ا')
@@ -152,5 +152,6 @@ export function suggestEmployeeBranches(value) {
     dokki: ['DOKKI'],
     doki: ['DOKKI']
   };
-  return Object.hasOwn(aliases, text) ? aliases[text] : [];
+  // Only branches that are still open (Online is a tag on cycles now, not a branch).
+  return Object.hasOwn(aliases, text) ? aliases[text].filter(code => EMPLOYEE_BRANCHES.includes(code)) : [];
 }

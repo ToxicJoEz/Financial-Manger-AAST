@@ -295,6 +295,7 @@ export const getStudentDetails = async (req, res, next) => {
     const [tests, joined] = await Promise.all([
       prisma.placementTest.findMany({
         where: { studentId: student.id, ...(seen ? { branch: { in: seen } } : {}) },
+        include: { payment: { select: { amountMinor: true } } },
         orderBy: { testedAt: 'desc' }
       }),
       prisma.enrollment.findMany({
@@ -309,6 +310,8 @@ export const getStudentDetails = async (req, res, next) => {
         id: t.id,
         testedAt: t.testedAt,
         branch: t.branch,
+        isOnline: t.isOnline,
+        ...(manager ? { price: Number(t.payment?.amountMinor || 0n) / 100 } : {}),
         score: t.score,
         maxScore: 55,
         level: t.level,

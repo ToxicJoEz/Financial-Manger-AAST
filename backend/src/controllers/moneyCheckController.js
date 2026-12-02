@@ -3,7 +3,8 @@ import prisma, { atomic } from '../db/prisma.js';
 import { logAction } from '../utils/logger.js';
 import { CHECKED_BRANCHES } from '../utils/access.js';
 
-// Money recorded for a checked branch (tuition ledger entries and book payments on that branch's cycles)
+// Money recorded for a checked branch (tuition ledger entries and book payments on that branch's cycles, and placement
+// test payments)
 // stays "Unchecked" until an admin or the main mod confirms it. Money an admin or the main mod recorded themselves
 // needs no check and is left out of the list and its counts. A check stores a fingerprint of the record,
 // so a later change shows as "Changed after check" instead of silently staying checked.
@@ -27,6 +28,8 @@ const bookFingerprint = b =>
     b.reversedAt?.toISOString() ?? null,
     b.enrollment?.courseId ?? null
   ]);
+const testFingerprint = t =>
+  fingerprintOf([t.amountMinor.toString(), t.paymentMethod, t.receiptNumber, t.paidAt.toISOString(), t.branch]);
 
 function branchOf(value) {
   const branch = String(value || '').toUpperCase();
@@ -53,7 +56,7 @@ function dayRange(from, to) {
 async function moneyRecords(branch, range) {
   const cycles = await prisma.cycle.findMany({ where: { branch }, select: { id: true, name: true } });
   const cycleIds = cycles.map(c => c.id);
-  const [payments, books, checks] = await Promise.all([
+  const [payments, books, tests, checks] = await Promise.all([
     prisma.paymentEntry.findMany({
       where: { courseId: { in: cycleIds }, ...(range ? { occurredAt: range } : {}) },
       orderBy: [{ occurredAt: 'desc' }, { id: 'asc' }]
@@ -67,6 +70,10 @@ async function moneyRecords(branch, range) {
       },
       include: { enrollment: { select: { courseId: true, student: { select: { name: true } } } } },
       orderBy: [{ recordedAt: 'desc' }, { id: 'asc' }]
+    }),
+    prisma.testPayment.findMany({
+      where: { branch, ...(range ? { paidAt: range } : {}) },
+      orderBy: [{ paidAt: 'desc' }, { id: 'asc' }]
     }),
     prisma.moneyCheck.findMany({ where: { branch } })
   ]);
@@ -132,11 +139,32 @@ async function moneyRecords(branch, range) {
         },
         bookFingerprint(b)
       )
+    ),
+    ...tests.map(t =>
+      withState(
+        {
+          kind: 'TEST',
+          id: t.id,
+          type: 'TEST',
+          date: t.paidAt,
+          dateKnown: true,
+          recordedAt: t.paidAt,
+          amount: Number(t.amountMinor) / 100,
+          method: t.paymentMethod,
+          receiptNumber: t.receiptNumber,
+          student: t.studentName,
+          cycle: 'Placement tests',
+          cycleId: null,
+          recordedBy: t.recordedBy,
+          description: 'Placement test'
+        },
+        testFingerprint(t)
+      )
     )
   ]
     .filter(item => !managers.has(item.recordedBy))
     .sort((a, b) => new Date(b.date) - new Date(a.date) || a.id.localeCompare(b.id));
-  return { items, payments, books };
+  return { items, payments, books, tests };
 }
 
 const totals = items => {
@@ -175,7 +203,7 @@ function selection(body) {
     !Array.isArray(items) ||
     !items.length ||
     items.length > 1000 ||
-    items.some(i => !i || !['PAYMENT', 'BOOK'].includes(i.kind) || typeof i.id !== 'string')
+    items.some(i => !i || !['PAYMENT', 'BOOK', 'TEST'].includes(i.kind) || typeof i.id !== 'string')
   )
     fail('Select between 1 and 1,000 money records.');
   return items;
@@ -186,13 +214,16 @@ export const markMoneyChecked = atomic(async (req, res, next) => {
     const branch = branchOf(req.body.branch);
     const items = selection(req.body);
     const note = req.body.note == null || req.body.note === '' ? null : String(req.body.note).trim().slice(0, 500);
-    const { payments, books } = await moneyRecords(branch);
+    const { payments, books, tests } = await moneyRecords(branch);
     const paymentById = new Map(payments.map(p => [p.id, p])),
-      bookById = new Map(books.map(b => [b.id, b]));
+      bookById = new Map(books.map(b => [b.id, b])),
+      testById = new Map(tests.map(t => [t.id, t]));
+    const found = { PAYMENT: paymentById, BOOK: bookById, TEST: testById };
+    const fingerprints = { PAYMENT: paymentFingerprint, BOOK: bookFingerprint, TEST: testFingerprint };
     for (const item of items) {
-      const record = item.kind === 'PAYMENT' ? paymentById.get(item.id) : bookById.get(item.id);
+      const record = found[item.kind].get(item.id);
       if (!record) fail(`A selected record is no longer part of ${branch}'s money. Refresh and try again.`, 409);
-      const fingerprint = item.kind === 'PAYMENT' ? paymentFingerprint(record) : bookFingerprint(record);
+      const fingerprint = fingerprints[item.kind](record);
       const data = { branch, fingerprint, note, checkedBy: req.user.username, checkedAt: new Date() };
       // Find-then-write (not upsert): the audit layer records before/after by id.
       const existing = await prisma.moneyCheck.findUnique({

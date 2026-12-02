@@ -72,7 +72,7 @@ export async function downloadBatchDetailReport({ details, generatedBy, preview 
     const row = (e, i) => {
       const students = e.students.map(firstName).filter(Boolean);
       const [, kindLabel, kindTone] = KINDS.find(([k]) => k === e.status);
-      return block(`line is-${kindTone}` + (i % 2 ? ' odd' : ''), `<td class="cycle">${escape(e.cycle)}${students.length ? ` <small>· ${escape(students.join(', '))}</small>` : ''}</td><td class="kind kind-${e.type.toLowerCase()}">${e.type}</td><td>${escape(e.branch)}</td><td>${date(e.startDate)}</td><td>${date(e.endDate)}</td><td class="num">${e.hours} h × ${egp(Math.round(e.rate * 100))}</td><td><span class="rt rt-${kindTone}">${kindLabel}</span>${e.day}</td><td class="num amount">${egp(e.amountMinor)}</td>`);
+      return block(`line is-${kindTone}` + (i % 2 ? ' odd' : ''), `<td class="cycle">${escape(e.cycle)}${students.length ? ` <small>· ${escape(students.join(', '))}</small>` : ''}</td><td class="kind kind-${e.type.toLowerCase()}">${e.type}${e.isOnline ? ' · Online' : ''}</td><td>${escape(e.branch)}</td><td>${date(e.startDate)}</td><td>${date(e.endDate)}</td><td class="num">${e.hours} h × ${egp(Math.round(e.rate * 100))}</td><td><span class="rt rt-${kindTone}">${kindLabel}</span>${e.day}</td><td class="num amount">${egp(e.amountMinor)}</td>`);
     };
     // Partly paid: one table, the paid cycles first and then the ones still in payment processing, each under a band.
     const parts = mixed
