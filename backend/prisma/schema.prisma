@@ -149,6 +149,7 @@ model Course {
   updatedAt DateTime @updatedAt
   cycles Cycle[]
   teacherRates InstructorCourseRate[]
+  pendingStudents PendingStudent[]
 }
 
 model Cycle {
@@ -292,6 +293,7 @@ model Student {
   placementTests     PlacementTest[]
   attendance         Attendance[]
   finalTestScores    FinalTestScore[]
+  pending            PendingStudent[]
 }
 
 // A placement test result entered by the testing office: the score and the level they recommend. The student is
@@ -318,6 +320,10 @@ model PlacementTest {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   payment     TestPayment?
+  // Dropped from "Pending after a test" (kept, and can be restored).
+  droppedAt   DateTime?
+  droppedBy   String?
+  dropReason  String?
 
   @@index([studentId])
   @@index([branch])
@@ -594,4 +600,65 @@ model FinalTestScore {
 
   @@unique([courseId, studentId])
   @@index([studentId])
+}
+
+// A student waiting for a course: registered for the next level of a finished course, or put on a waiting list (also
+// straight after a placement test). Grouped by umbrella, branch and level on the Pending students tab. Students tested
+// but not placed are pending too, straight from PlacementTest.
+model PendingStudent {
+  id              String    @id @default(uuid())
+  studentId       String
+  student         Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  // NEXT_LEVEL (from a finished course) or WAITING (waiting list).
+  kind            String
+  parentCourseId  String
+  parentCourse    Course    @relation(fields: [parentCourseId], references: [id], onDelete: Cascade)
+  branch          String
+  level           Int?
+  note            String?
+  // The finished course a next level follows.
+  fromCycleId     String?
+  // The test this came from, when added right after a placement test.
+  placementTestId String?
+  // WAITING, PLACED or DROPPED.
+  status          String    @default("WAITING")
+  // What was paid while waiting: PAID (see the payment), EXEMPT, or LATER.
+  plan            String    @default("LATER")
+  placedCycleId   String?
+  placedAt        DateTime?
+  droppedAt       DateTime?
+  droppedBy       String?
+  dropReason      String?
+  createdBy       String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  payment         PendingPayment?
+
+  @@index([status, branch])
+  @@index([studentId])
+}
+
+// Money paid while waiting for a course. HELD: not in income totals yet; APPLIED: became tuition of the course the
+// student joined (counted there, by the course's start month); KEPT: the student was dropped and the money kept
+// (counted in the month it was paid); REFUNDED: given back. Branch mods' payments go through Checks.
+model PendingPayment {
+  id               String          @id @default(uuid())
+  pendingStudentId String?         @unique
+  pendingStudent   PendingStudent? @relation(fields: [pendingStudentId], references: [id], onDelete: SetNull)
+  studentId        String
+  studentName      String
+  branch           String
+  amountMinor      BigInt
+  paymentMethod    String          @default("UNSPECIFIED")
+  receiptNumber    String?
+  status           String          @default("HELD")
+  enrollmentId     String?
+  paymentEntryId   String?
+  recordedBy       String
+  paidAt           DateTime        @default(now())
+  closedAt         DateTime?
+  closedBy         String?
+  updatedAt        DateTime        @updatedAt
+
+  @@index([branch, status])
 }

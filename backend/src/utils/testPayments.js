@@ -59,14 +59,19 @@ export async function saveTestPrice(test, payment, price, user, manager) {
   });
 }
 
+// Money paid while waiting for a course in the given Cairo months (held or kept), for income.
+export async function waitingPaymentsIn(client, months, where) {
+  return (await testPaymentsIn(client, months, where, 'pendingPayment')).filter(p => ['HELD', 'KEPT'].includes(p.status));
+}
+
 // Test payments of the given Cairo months ("YYYY-MM"), for income.
-export async function testPaymentsIn(client, months, where) {
+export async function testPaymentsIn(client, months, where, table = 'testPayment') {
   const from = new Date(months[0] + '-01T00:00:00Z'),
     to = new Date(months[months.length - 1] + '-01T00:00:00Z');
   from.setUTCDate(from.getUTCDate() - 1);
   to.setUTCMonth(to.getUTCMonth() + 1);
   to.setUTCDate(to.getUTCDate() + 1);
-  const rows = await client.testPayment.findMany({
+  const rows = await client[table].findMany({
     where: { paidAt: { gte: from, lt: to }, ...where },
     orderBy: [{ paidAt: 'asc' }, { id: 'asc' }]
   });

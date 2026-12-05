@@ -45,7 +45,7 @@ export async function levelNames() {
 }
 
 // Each test with whether the student has been placed since (the first cycle they joined after the test).
-async function withPlacement(tests) {
+export async function withPlacement(tests) {
   if (!tests.length) return [];
   const enrollments = await prisma.enrollment.findMany({
     where: { studentId: { in: [...new Set(tests.map(t => t.studentId))] }, deletedAt: null },
@@ -62,9 +62,10 @@ function sortTests(rows) {
   const seen = new Set();
   const unplaced = rows.filter(r => !r.placed && hasResult(r) && !seen.has(r.studentId) && seen.add(r.studentId));
   return {
-    awaiting: rows.filter(r => !r.placed && !hasResult(r)),
-    unplaced,
-    placed: rows.filter(r => r.placed)
+    awaiting: rows.filter(r => !r.placed && !hasResult(r) && !r.droppedAt),
+    unplaced: unplaced.filter(r => !r.droppedAt),
+    placed: rows.filter(r => r.placed),
+    dropped: rows.filter(r => r.droppedAt && !r.placed)
   };
 }
 
@@ -87,7 +88,7 @@ function readResult(body) {
 // GET /placements?status=awaiting|unplaced|placed|all&search=&branch=
 export const listPlacements = async (req, res, next) => {
   try {
-    const status = ['awaiting', 'unplaced', 'placed', 'all'].includes(req.query.status) ? req.query.status : 'unplaced';
+    const status = ['awaiting', 'unplaced', 'placed', 'dropped', 'all'].includes(req.query.status) ? req.query.status : 'unplaced';
     const allowed = placementBranches(req.user);
     const branch = typeof req.query.branch === 'string' && req.query.branch ? req.query.branch : null;
     const search = String(req.query.search || '').trim().slice(0, 100);
@@ -120,7 +121,7 @@ export const listPlacements = async (req, res, next) => {
     const tabs = sortTests(rows);
     res.json({
       rows: status === 'all' ? rows : tabs[status],
-      counts: { awaiting: tabs.awaiting.length, unplaced: tabs.unplaced.length, placed: tabs.placed.length, all: rows.length },
+      counts: { awaiting: tabs.awaiting.length, unplaced: tabs.unplaced.length, placed: tabs.placed.length, dropped: tabs.dropped.length, all: rows.length },
       levels: await levelNames(),
       purposes: PURPOSES,
       maxScore: MAX_SCORE,

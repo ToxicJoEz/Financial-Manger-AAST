@@ -3,13 +3,15 @@ import { cleanPhone } from '../utils/people';
 import ArchiveControls from '../components/ArchiveControls';
 import { branchScopeOf } from '../utils/access';
 import StudentDetailsDialog from '../components/StudentDetailsDialog';
+import PendingStudents from '../components/pending/PendingStudents';
+import { WaitingListDialog } from '../components/pending/PendingParts';
 import { AuthContext } from '../context/AuthContext';
 import StudentProfileFields from '../components/StudentProfileFields';
 import FinancialRemovalChoice from '../components/FinancialRemovalChoice';
 import { useState, useEffect, useContext, useRef } from 'react';
 import axios from 'axios';
 import { AnimatePresence } from 'framer-motion';
-import { Plus, Edit2, Trash2, Search, Phone, GraduationCap, X, Check, AlertTriangle } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, Phone, GraduationCap, X, Check, AlertTriangle, ListPlus } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import Dialog from '../components/Dialog';
 import { PageHeading, initials } from '../components/WorkspaceUI';
@@ -23,6 +25,8 @@ export default function Students() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [archivedView,setArchivedView]=useState(false);
+  // Students waiting for a course (Pending students tab), and the student being added to a waiting list.
+  const [pendingView, setPendingView] = useState(false), [waitingStudent, setWaitingStudent] = useState(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState({ active: 0, archived: 0 });
@@ -203,7 +207,8 @@ export default function Students() {
         </button>}
       </PageHeading>
 
-            {manager&&<div className="section-tabs"><button className={!archivedView?'active':''} onClick={()=>setArchivedView(false)}>Active students</button><button className={archivedView?'active':''} onClick={()=>setArchivedView(true)}>Archived students</button></div>}
+            <div className="section-tabs"><button className={!archivedView && !pendingView?'active':''} onClick={()=>{setArchivedView(false);setPendingView(false);}}>Active students</button><button className={pendingView?'active':''} onClick={()=>{setPendingView(true);setArchivedView(false);}}>Pending students</button>{manager&&<button className={archivedView && !pendingView?'active':''} onClick={()=>{setArchivedView(true);setPendingView(false);}}>Archived students</button>}</div>
+      {pendingView ? <PendingStudents user={user} /> : <>
       <div className="students-toolbar">
         <div className="students-search">
           <Search size={16} />
@@ -306,6 +311,9 @@ export default function Students() {
                   })}>
                           <Edit2 size={15} />
                         </button>
+                        <button className="student-action-btn" aria-label={`Add ${student.name} to a waiting list`} title="Add to waiting list" onClick={() => setWaitingStudent(student)}>
+                          <ListPlus size={15} />
+                        </button>
                         {canRemove && <ArchiveControls entity="students" record={student} onSaved={fetchStudents}/>}
 
                       </div>
@@ -323,8 +331,10 @@ export default function Students() {
             </div>
           </div>}
         </div>}
+      </>}
 
       <AnimatePresence>{viewingStudent && <StudentDetailsDialog studentId={viewingStudent.id} onClose={()=>setViewingStudent(null)} />}</AnimatePresence>
+      <AnimatePresence>{waitingStudent && <WaitingListDialog key="wait" student={waitingStudent} canPay={manager} onClose={() => setWaitingStudent(null)} />}</AnimatePresence>
       {/* Add Student Modal */}
       <AnimatePresence>
         {isAddModalOpen && <Dialog title="Add Student" onClose={() => setIsAddModalOpen(false)}>

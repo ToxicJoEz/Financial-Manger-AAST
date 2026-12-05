@@ -201,6 +201,8 @@ export const deleteBranch = atomic(
         await prisma.payrollRecord.updateMany({ where: { branch: branch.code }, data: { branch: keptAs } });
         await prisma.placementTest.updateMany({ where: { branch: branch.code }, data: { branch: keptAs } });
         await prisma.testPayment.updateMany({ where: { branch: branch.code }, data: { branch: keptAs } });
+        await prisma.pendingStudent.updateMany({ where: { branch: branch.code }, data: { branch: keptAs } });
+        await prisma.pendingPayment.updateMany({ where: { branch: branch.code }, data: { branch: keptAs } });
         await detach(branch.code, keptAs);
         await prisma.branch.create({
           data: {
@@ -245,6 +247,8 @@ export const deleteBranch = atomic(
         });
         await prisma.student.deleteMany({ where: { id: { in: orphans.map(s => s.id) } } });
         await prisma.testPayment.deleteMany({ where: { branch: branch.code } });
+        await prisma.pendingPayment.deleteMany({ where: { branch: branch.code } });
+        await prisma.pendingStudent.deleteMany({ where: { branch: branch.code } });
         await prisma.placementTest.deleteMany({ where: { branch: branch.code } });
         await prisma.moneyCheck.deleteMany({ where: { branch: branch.code } });
         await detach(branch.code, null);

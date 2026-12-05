@@ -25,7 +25,7 @@ const STATES = [
   ['', 'All']
 ];
 const stateLabels = { UNCHECKED: 'Unchecked', CHECKED: 'Checked', CHANGED: 'Changed after check' };
-const typeLabels = { PAYMENT: 'Tuition payment', REFUND: 'Refund', ADJUSTMENT: 'Correction', REVERSAL: 'Reversal', BOOK: 'Books', BOOK_UNDONE: 'Books (undone)', TEST: 'Placement test' };
+const typeLabels = { PAYMENT: 'Tuition payment', REFUND: 'Refund', ADJUSTMENT: 'Correction', REVERSAL: 'Reversal', BOOK: 'Books', BOOK_UNDONE: 'Books (undone)', TEST: 'Placement test', PENDING: 'Paid while waiting', PENDING_REFUNDED: 'Paid while waiting (refunded)' };
 const methodLabels = { CASH: 'Cash', ONLINE: 'Online', CARD: 'Card', UNSPECIFIED: '' };
 const keyOf = item => `${item.kind}:${item.id}`;
 

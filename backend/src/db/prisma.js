@@ -33,6 +33,8 @@ const auditedModels = new Set([
   'branchColor',
   'moneyCheck',
   'testPayment',
+  'pendingStudent',
+  'pendingPayment',
   'paymentRun'
 ]);
 

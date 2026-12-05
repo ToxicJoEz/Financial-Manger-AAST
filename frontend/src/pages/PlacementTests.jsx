@@ -4,7 +4,8 @@ import { cleanPhone } from '../utils/people';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { AnimatePresence, m } from 'framer-motion';
-import { ClipboardCheck, Plus, Search, Pencil, Trash2, UserPlus, UserCheck, X, AlertTriangle, ArrowRight, CircleCheck, Hourglass, CalendarDays, IdCard, FilePenLine, Users } from 'lucide-react';
+import { ClipboardCheck, Plus, Search, Pencil, Trash2, UserPlus, UserCheck, X, AlertTriangle, ArrowRight, CircleCheck, Hourglass, CalendarDays, IdCard, FilePenLine, Users, UserX, ListPlus, RotateCcw } from 'lucide-react';
+import { WaitingListDialog } from '../components/pending/PendingParts';
 import PrivateBadge, { OnlineBadge } from '../components/PrivateBadge';
 import PaymentFields from '../components/PaymentFields';
 import { money } from '../components/WorkspaceUI';
@@ -42,7 +43,7 @@ function SmoothRegion({ transitionKey, children }) {
     </div>
   </div>;
 }
-const TABS = [['awaiting', 'Awaiting result', FilePenLine, 'pay'], ['unplaced', 'Not placed yet', Hourglass, 'wait'], ['placed', 'Placed', CircleCheck, 'done'], ['all', 'All tests', ClipboardCheck, 'all']];
+const TABS = [['awaiting', 'Awaiting result', FilePenLine, 'pay'], ['unplaced', 'Not placed yet', Hourglass, 'wait'], ['placed', 'Placed', CircleCheck, 'done'], ['dropped', 'Dropped', UserX, 'archived'], ['all', 'All tests', ClipboardCheck, 'all']];
 // What the student paid for the test (0 when free), with the method and receipt, like tuition.
 function TestPrice({ value, onChange, prefix, locked = false }) {
   return <fieldset className="placement-price-box" disabled={locked}>
@@ -63,7 +64,7 @@ export default function PlacementTests() {
   // Ticked students (admins and the main mod), to place several in one course together.
   const [picked, setPicked] = useState([]), [bulk, setBulk] = useState(null);
   const [data, setData] = useState(null), [refresh, setRefresh] = useState(0), [shownKey, setShownKey] = useState(''), [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false), [editFor, setEditFor] = useState(null), [resultFor, setResultFor] = useState(null), [placing, setPlacing] = useState(null), [enrolling, setEnrolling] = useState(null), [removing, setRemoving] = useState(null), [regFor, setRegFor] = useState(null);
+  const [creating, setCreating] = useState(false), [editFor, setEditFor] = useState(null), [resultFor, setResultFor] = useState(null), [placing, setPlacing] = useState(null), [enrolling, setEnrolling] = useState(null), [removing, setRemoving] = useState(null), [regFor, setRegFor] = useState(null), [waitingFor, setWaitingFor] = useState(null);
   useEffect(() => { const t = setTimeout(() => setQuery(search.trim()), 250); return () => clearTimeout(t); }, [search]);
   useEffect(() => {
     const controller = new AbortController();
@@ -81,6 +82,10 @@ export default function PlacementTests() {
   async function remove(test) {
     try { await axios.delete('/placements/' + test.id); toast.success('Test deleted'); setRemoving(null); reload(); }
     catch (e) { toast.error(e.response?.data?.error || 'The test could not be deleted.'); }
+  }
+  async function dropTest(test, restore) {
+    try { const { data: res } = await axios.post(`/pending/tests/${test.id}/${restore ? 'restore' : 'drop'}`, {}); toast.success(res.message); reload(); }
+    catch (e) { toast.error(e.response?.data?.error || 'That could not be saved.'); }
   }
   const rows = data?.rows || [];
   const max = data?.maxScore || 55;
@@ -117,6 +122,11 @@ export default function PlacementTests() {
                 <td className="placements-actions-cell"><div className="placements-actions">
                   {!t.placed && (!done ? <button className="placement-place-button is-result" onClick={() => setResultFor(t)}><FilePenLine size={14} />Enter result</button> : manager && <button className="placement-place-button" onClick={() => setPlacing(t)}>Place<ArrowRight size={14} /></button>)}
                   {manager || (creator && !t.placed) ? <button className="icon-button" aria-label={'Edit ' + t.student.name} title="Edit student and test" onClick={() => setEditFor(t)}><Pencil size={15} /></button> : done && !t.placed && <button className="icon-button" aria-label={'Edit result for ' + t.student.name} title="Edit result" onClick={() => setResultFor(t)}><Pencil size={15} /></button>}
+                  {/* Straight onto a waiting list once there is a result (the recommended level is only a suggestion). */}
+                  {done && !t.placed && !t.droppedAt && <button className="icon-button" aria-label={'Add ' + t.student.name + ' to a waiting list'} title="Add to waiting list" onClick={() => setWaitingFor(t)}><ListPlus size={15} /></button>}
+                  {['admin', 'mod'].includes(user.role) && done && !t.placed && (t.droppedAt
+                    ? <button className="icon-button" aria-label={'Restore ' + t.student.name} title="Restore to pending" onClick={() => dropTest(t, true)}><RotateCcw size={15} /></button>
+                    : <button className="icon-button" aria-label={'Drop ' + t.student.name} title="Drop (out of pending, kept)" onClick={() => dropTest(t, false)}><UserX size={15} /></button>)}
                   {manager && !t.placed && <button className="icon-button danger" aria-label={'Delete test for ' + t.student.name} title="Delete test" onClick={() => setRemoving(t)}><Trash2 size={15} /></button>}
                 </div></td>
               </tr>;
@@ -128,6 +138,7 @@ export default function PlacementTests() {
     <AnimatePresence>{editFor && <EditTestDialog key="edit" test={editFor} levels={data?.levels || []} purposes={data?.purposes || []} branches={data?.branches || []} max={max} onClose={() => setEditFor(null)} onSaved={() => { setEditFor(null); reload(); }} />}</AnimatePresence>
     <AnimatePresence>{resultFor && <ResultDialog key="result" test={resultFor} levels={data?.levels || []} purposes={data?.purposes || []} max={max} onClose={() => setResultFor(null)} onSaved={() => { setResultFor(null); reload(); }} />}</AnimatePresence>
     <AnimatePresence>{removing && <Dialog key="remove" title="Delete test" onClose={() => setRemoving(null)}><div className="modal-content card placement-dialog"><h3><Trash2 size={18} />Delete <span dir="auto">{removing.student.name}</span>'s test?</h3><p className="muted">{removing.score != null ? `Score ${removing.score}/${max} · ${removing.level} · ` : 'No result yet · '}{branchName(removing.branch)}. The student stays; only this test is removed.{removing.price > 0 ? ` Its ${money(removing.price)} EGP also leaves the income.` : ''}</p><div className="payment-entry-actions"><button className="btn-secondary" onClick={() => setRemoving(null)}>Cancel</button><button className="btn-primary btn-danger-solid" onClick={() => remove(removing)}>Delete test</button></div></div></Dialog>}</AnimatePresence>
+    <AnimatePresence>{waitingFor && <WaitingListDialog key="wait" student={waitingFor.student} test={waitingFor} canPay={['admin', 'mod'].includes(user.role)} defaults={{ branch: waitingFor.branch, levelName: waitingFor.level }} onClose={() => setWaitingFor(null)} onSaved={reload} />}</AnimatePresence>
     <AnimatePresence>{regFor && <RegistrationDialog key="reg" test={regFor} onClose={() => setRegFor(null)} onSaved={() => { setRegFor(null); reload(); }} />}</AnimatePresence>
     <AnimatePresence>{placing && <PlaceDialog key="place" test={placing} max={max} onClose={() => setPlacing(null)} onPick={cycle => { setEnrolling({ cycle, test: placing }); setPlacing(null); }} />}</AnimatePresence>
     <AnimatePresence>{bulk && !bulk.cycle && <PlaceDialog key="bulk-place" tests={bulk.tests} max={max} onClose={() => setBulk(null)} onPick={cycle => setBulk(b => ({ ...b, cycle }))} />}</AnimatePresence>

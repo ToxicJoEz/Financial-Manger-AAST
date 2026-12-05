@@ -12,6 +12,7 @@ const fail = (message, status = 400) => {
   throw Object.assign(new Error(message), { status });
 };
 const fingerprintOf = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+export const paymentFingerprintOf = p => paymentFingerprint(p);
 const paymentFingerprint = p =>
   fingerprintOf([
     p.amountMinor.toString(),
@@ -30,6 +31,8 @@ const bookFingerprint = b =>
   ]);
 const testFingerprint = t =>
   fingerprintOf([t.amountMinor.toString(), t.paymentMethod, t.receiptNumber, t.paidAt.toISOString(), t.branch]);
+const pendingFingerprint = p =>
+  fingerprintOf([p.amountMinor.toString(), p.paymentMethod, p.receiptNumber, p.paidAt.toISOString(), p.branch, p.status === 'REFUNDED']);
 
 function branchOf(value) {
   const branch = String(value || '').toUpperCase();
@@ -56,7 +59,7 @@ function dayRange(from, to) {
 async function moneyRecords(branch, range) {
   const cycles = await prisma.cycle.findMany({ where: { branch }, select: { id: true, name: true } });
   const cycleIds = cycles.map(c => c.id);
-  const [payments, books, tests, checks] = await Promise.all([
+  const [payments, books, tests, waiting, checks] = await Promise.all([
     prisma.paymentEntry.findMany({
       where: { courseId: { in: cycleIds }, ...(range ? { occurredAt: range } : {}) },
       orderBy: [{ occurredAt: 'desc' }, { id: 'asc' }]
@@ -73,6 +76,11 @@ async function moneyRecords(branch, range) {
     }),
     prisma.testPayment.findMany({
       where: { branch, ...(range ? { paidAt: range } : {}) },
+      orderBy: [{ paidAt: 'desc' }, { id: 'asc' }]
+    }),
+    // Paid while waiting for a course; once the student joins a course it is a normal tuition payment instead.
+    prisma.pendingPayment.findMany({
+      where: { branch, status: { not: 'APPLIED' }, ...(range ? { paidAt: range } : {}) },
       orderBy: [{ paidAt: 'desc' }, { id: 'asc' }]
     }),
     prisma.moneyCheck.findMany({ where: { branch } })
@@ -160,11 +168,33 @@ async function moneyRecords(branch, range) {
         },
         testFingerprint(t)
       )
+    ),
+    ...waiting.map(p =>
+      withState(
+        {
+          kind: 'PENDING',
+          id: p.id,
+          type: p.status === 'REFUNDED' ? 'PENDING_REFUNDED' : 'PENDING',
+          date: p.paidAt,
+          dateKnown: true,
+          recordedAt: p.paidAt,
+          amount: p.status === 'REFUNDED' ? 0 : Number(p.amountMinor) / 100,
+          originalAmount: Number(p.amountMinor) / 100,
+          method: p.paymentMethod,
+          receiptNumber: p.receiptNumber,
+          student: p.studentName,
+          cycle: 'Paid while waiting for a course',
+          cycleId: null,
+          recordedBy: p.recordedBy,
+          description: p.status === 'REFUNDED' ? `Refunded by @${p.closedBy}` : p.status === 'KEPT' ? 'Kept after the student was dropped' : 'Paid while waiting for a course'
+        },
+        pendingFingerprint(p)
+      )
     )
   ]
     .filter(item => !managers.has(item.recordedBy))
     .sort((a, b) => new Date(b.date) - new Date(a.date) || a.id.localeCompare(b.id));
-  return { items, payments, books, tests };
+  return { items, payments, books, tests, waiting };
 }
 
 const totals = items => {
@@ -203,7 +233,7 @@ function selection(body) {
     !Array.isArray(items) ||
     !items.length ||
     items.length > 1000 ||
-    items.some(i => !i || !['PAYMENT', 'BOOK', 'TEST'].includes(i.kind) || typeof i.id !== 'string')
+    items.some(i => !i || !['PAYMENT', 'BOOK', 'TEST', 'PENDING'].includes(i.kind) || typeof i.id !== 'string')
   )
     fail('Select between 1 and 1,000 money records.');
   return items;
@@ -214,12 +244,13 @@ export const markMoneyChecked = atomic(async (req, res, next) => {
     const branch = branchOf(req.body.branch);
     const items = selection(req.body);
     const note = req.body.note == null || req.body.note === '' ? null : String(req.body.note).trim().slice(0, 500);
-    const { payments, books, tests } = await moneyRecords(branch);
+    const { payments, books, tests, waiting } = await moneyRecords(branch);
     const paymentById = new Map(payments.map(p => [p.id, p])),
       bookById = new Map(books.map(b => [b.id, b])),
-      testById = new Map(tests.map(t => [t.id, t]));
-    const found = { PAYMENT: paymentById, BOOK: bookById, TEST: testById };
-    const fingerprints = { PAYMENT: paymentFingerprint, BOOK: bookFingerprint, TEST: testFingerprint };
+      testById = new Map(tests.map(t => [t.id, t])),
+      waitingById = new Map(waiting.map(p => [p.id, p]));
+    const found = { PAYMENT: paymentById, BOOK: bookById, TEST: testById, PENDING: waitingById };
+    const fingerprints = { PAYMENT: paymentFingerprint, BOOK: bookFingerprint, TEST: testFingerprint, PENDING: pendingFingerprint };
     for (const item of items) {
       const record = found[item.kind].get(item.id);
       if (!record) fail(`A selected record is no longer part of ${branch}'s money. Refresh and try again.`, 409);

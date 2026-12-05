@@ -2,6 +2,7 @@ import { rememberTeaching } from '../utils/teachingRates.js';
 import { cycleLocks } from '../utils/cycleLock.js';
 import { isOldOnline, moveOldChain, RETIRED_BY } from '../utils/oldOnline.js';
 import { announceCourse, refreshReview } from '../utils/courseReview.js';
+import { closeWaitingFor, placeMany } from '../utils/pending.js';
 import { assertMoneyUnlocked } from '../utils/moneyLock.js';
 import { randomUUID } from 'node:crypto';
 import { assertPrivateSeat, assertUmbrellaBranch, levelFor, levelLink, namedCycle } from '../utils/privateCourses.js';
@@ -348,7 +349,13 @@ export const createCourse = atomic(async (req, res, next) => {
       id,
       startDate: start
     });
-    const carried = Array.isArray(req.body.studentIds) ? [...new Set(req.body.studentIds.map(String))] : [];
+    // Pending students placed straight into the new course (Students -> Pending students, or the next level form):
+    // [{ pendingId | testId, tuitionType, customFee }]. They are not also carried over as ordinary students.
+    const pendingItems = Array.isArray(req.body.pendingItems) ? req.body.pendingItems : [];
+    const pendingStudentIds = new Set(
+      (await prisma.pendingStudent.findMany({ where: { id: { in: pendingItems.map(i => String(i.pendingId || '')).filter(Boolean) } }, select: { studentId: true } })).map(p => p.studentId)
+    );
+    const carried = Array.isArray(req.body.studentIds) ? [...new Set(req.body.studentIds.map(String))].filter(id => !pendingStudentIds.has(id)) : [];
     if (carried.length && !link.previousCycleId)
       return res.status(400).json({ error: 'Students can only be carried over into a next level.' });
     if (carried.length) {
@@ -398,11 +405,14 @@ export const createCourse = atomic(async (req, res, next) => {
       await rememberTeaching({ cycleId: cycle.id, instructorId: employee.id, hourlyRate: rate });
     }
     // Carried-over students start unpaid at the standard fee; payments are recorded on the cycle afterwards.
-    for (const studentId of carried)
+    for (const studentId of carried) {
+      await closeWaitingFor(studentId, cycle);
       await prisma.enrollment.create({ data: { courseId: cycle.id, studentId, amountPaid: 0 } });
+    }
+    const fromPending = pendingItems.length ? (await placeMany(cycle.id, pendingItems, req.user)).placed : [];
     await logAction(
       'CREATE_CYCLE',
-      `Created ${cycle.name} (${cycle.branch}${cycle.isOnline ? ', online' : ''}) under ${parent.code || parent.name}${link.previousCycleId ? ' as a next level' : ''}${carried.length ? `; ${carried.length} students carried over unpaid` : ''}${cycle.approvalStatus === 'PENDING' ? '; waiting for approval' : ''}`,
+      `Created ${cycle.name} (${cycle.branch}${cycle.isOnline ? ', online' : ''}) under ${parent.code || parent.name}${link.previousCycleId ? ' as a next level' : ''}${carried.length ? `; ${carried.length} students carried over unpaid` : ''}${fromPending.length ? `; ${fromPending.length} pending students placed` : ''}${cycle.approvalStatus === 'PENDING' ? '; waiting for approval' : ''}`,
       req.user.username
     );
     await requestCycleApproval(cycle);
@@ -1007,6 +1017,8 @@ export const enrollStudentHandler = async (req, res, next) => {
         });
     }
     await assertPrivateSeat(course);
+    // Waiting for this course: the waiting entry ends here (or, if they paid while waiting, place them from Pending).
+    if (studentId) await closeWaitingFor(String(studentId), course);
     const terms = enrollmentTerms(req.body, course.courseFee);
     const metadata = paymentFields(req.body);
     if (!studentId && req.body.newStudent) {

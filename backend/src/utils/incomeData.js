@@ -7,10 +7,13 @@ const money = minor => {
   return Number(minor) / 100;
 };
 // Income from cycles (tuition and books) and from placement tests (their payments).
-export function incomeReport(cycles, tests = []) {
+export function incomeReport(cycles, tests = [], waiting = []) {
   let total = 0n,
     bookTotal = 0n,
     testTotal = 0n,
+    keptTotal = 0n,
+    heldTotal = 0n,
+    heldCount = 0,
     students = 0,
     full = 0,
     discounted = 0,
@@ -29,6 +32,19 @@ export function incomeReport(cycles, tests = []) {
     testTotal += t.amountMinor;
     return { id: t.id, student: t.studentName, branch: t.branch, paidAt: t.paidAt, month: t.month, amount: money(t.amountMinor) };
   });
+  // Paid while waiting: HELD is shown on its own and NOT in the totals (it counts in the course's start month once the
+  // student joins a course); KEPT (dropped, not refunded) counts in the month it was paid.
+  for (const p of waiting) {
+    if (p.status === 'HELD') {
+      heldTotal += p.amountMinor;
+      heldCount++;
+    } else if (p.status === 'KEPT') {
+      const branch = branchRow(p.branch);
+      branch.minor += p.amountMinor;
+      branch.keptMinor = (branch.keptMinor || 0n) + p.amountMinor;
+      keptTotal += p.amountMinor;
+    }
+  }
   const rows = cycles.map(cycle => {
     let collected = (cycle.retainedIncome || []).reduce((sum, r) => sum + r.tuitionMinor, 0n),
       books = (cycle.retainedIncome || []).reduce((sum, r) => sum + r.bookMinor, 0n);
@@ -83,7 +99,10 @@ export function incomeReport(cycles, tests = []) {
       books: money(bookTotal),
       tests: money(testTotal),
       testCount: testRows.length,
-      income: money(total + bookTotal + testTotal),
+      kept: money(keptTotal),
+      waitingHeld: money(heldTotal),
+      waitingCount: heldCount,
+      income: money(total + bookTotal + testTotal + keptTotal),
       cycles: rows.length,
       students,
       full,
@@ -93,11 +112,12 @@ export function incomeReport(cycles, tests = []) {
     cycles: rows,
     tests: testRows,
     branches: [...branches.values()]
-      .map(({ minor, tuitionMinor, bookMinor, testMinor, ...branch }) => ({
+      .map(({ minor, tuitionMinor, bookMinor, testMinor, keptMinor, ...branch }) => ({
         ...branch,
         tuition: money(tuitionMinor),
         books: money(bookMinor),
         tests: money(testMinor),
+        kept: money(keptMinor || 0n),
         income: money(minor)
       }))
       .sort((a, b) => b.income - a.income || a.branch.localeCompare(b.branch))

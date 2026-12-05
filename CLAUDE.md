@@ -118,7 +118,14 @@ token and any test records afterwards.
 - Checks, placement tests and final tests send no notifications. Older notification types (CYCLE_REQUEST,
   ASSIGNMENT_REQUEST…) still exist in the live data and still display.
 
-## Paused ideas
+## Pending students
 
-"Pending students" (tested not placed, waiting list, waiting for next level) is designed but not built; see the
-memory note before redesigning it.
+- Students → Pending students (`components/pending/`, `/api/pending`, `utils/pending.js`): students waiting for a
+  course (`PendingStudent`: NEXT_LEVEL from a finished course, or WAITING list, also straight after a test) grouped by
+  umbrella / branch / level, and tested students not placed (from `PlacementTest`), plus a Dropped sub-tab.
+- Placing: `placeMany` (existing course) or `pendingItems` on `POST /cycles` (new course, from the Pending tab or
+  Create next level, which pre-ticks students waiting for that level).
+- Money paid while waiting (`PendingPayment`): HELD is outside income totals; placing turns it into the enrollment's
+  tuition payment (counted in the course's start month) and carries any check over. KEPT (dropped, not refunded)
+  counts in the month paid; REFUNDED counts nowhere. Only mods handle this money. Never count it twice.
+- The normal enroll window refuses a student who paid while waiting for that umbrella (place them from Pending).

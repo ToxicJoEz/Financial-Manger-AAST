@@ -33,6 +33,7 @@ import { SECTIONS, SectionHero } from '../components/courses/CourseSection';
 import { useSuggestedRate } from '../utils/useSuggestedRate';
 import RateSuggestion from '../components/RateSuggestion';
 import EmployeeChoice from '../components/EmployeeChoice';
+import { TuitionChoice, needsChoice } from '../components/pending/PendingParts';
 const Courses = () => {
   const {
     user
@@ -241,10 +242,18 @@ const Courses = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Pre-fills the create form from a cycle: level + 1, same branch, room, time, employee, fee and students.
-  const handleNextLevel = course => {
+  // Students waiting for that next level (Students -> Pending students) are ticked and marked "waiting"; the others
+  // in the course are listed but not ticked.
+  const handleNextLevel = async course => {
     resetForm();
-    const students = (course.enrollments || []).filter(e => !e.deletedAt && !e.student?.deletedAt && !e.financialArchivedAt).map(e => ({ id: e.student.id, name: e.student.name }));
-    setNextFrom({ id: course.id, name: course.name, parentCourseId: course.parentCourseId, umbrellaName: course.parentCourse?.name, students, chosen: students.map(st => st.id) });
+    let waiting = [];
+    try {
+      const { data } = await axios.get('/pending');
+      waiting = data.waiting.filter(w => w.parentCourseId === course.parentCourseId && w.branch === course.branch && w.level === (course.cycleNumber == null ? null : course.cycleNumber + 1));
+    } catch { /* the list still opens without them */ }
+    const pending = waiting.map(w => ({ key: 'p:' + w.id, pendingId: w.id, studentId: w.studentId, name: w.student.name, paid: w.payment?.status === 'HELD' ? w.payment.amount : 0, plan: w.plan }));
+    const students = (course.enrollments || []).filter(e => !e.deletedAt && !e.student?.deletedAt && !e.financialArchivedAt && !waiting.some(w => w.studentId === e.student.id)).map(e => ({ id: e.student.id, name: e.student.name }));
+    setNextFrom({ id: course.id, name: course.name, parentCourseId: course.parentCourseId, umbrellaName: course.parentCourse?.name, students, chosen: [], pending, chosenPending: pending.map(i => i.key), choices: {} });
     setName(course.cycleNumber == null ? '' : String(course.cycleNumber + 1));
     setBranch(course.branch);
     setDetails(course.details || '');
@@ -256,14 +265,30 @@ const Courses = () => {
     setExpandedCourse(null);
     setIsAddModalOpen(true);
   };
+  // From Students -> Pending students: a new course for the chosen students. It can follow the course they came from
+  // (or another earlier one of this umbrella and branch), or start fresh.
+  const openFromPending = async fp => {
+    resetForm();
+    let earlier = [];
+    try {
+      const { data } = await axios.get('/cycles', { params: { parentCourseId: fp.umbrellaId, branch: fp.branch, pageSize: 100 } });
+      earlier = (data.rows || []).map(c => ({ id: c.id, name: c.name }));
+    } catch { /* only the courses they came from are offered */ }
+    const options = [...fp.linkOptions, ...earlier.filter(c => !fp.linkOptions.some(o => o.id === c.id))];
+    setNextFrom({ id: fp.linkOptions[0]?.id || '', name: '', parentCourseId: fp.umbrellaId, umbrellaName: parentCourse?.name, students: [], chosen: [], pending: fp.items, chosenPending: fp.items.map(i => i.key), choices: {}, linkOptions: options, fromPending: true });
+    setName(fp.level === '' || fp.level == null ? '' : String(fp.level));
+    setBranch(fp.branch);
+    setIsAddModalOpen(true);
+  };
   const handleAddSubmit = async e => {
     e.preventDefault();
     try {
       const { data: created } = await axios.post('/cycles', {
         ...schedule,
         parentCourseId: nextFrom ? nextFrom.parentCourseId : parentId,
-        previousCycleId: nextFrom?.id,
+        previousCycleId: nextFrom?.id || undefined,
         studentIds: nextFrom ? nextFrom.chosen : undefined,
+        pendingItems: nextFrom?.pending ? nextFrom.pending.filter(i => nextFrom.chosenPending.includes(i.key)).map(i => ({ ...(i.pendingId ? { pendingId: i.pendingId } : { testId: i.testId }), ...(nextFrom.choices[i.key] || {}) })) : undefined,
         cycleNumber: name,instructorId:newInstructorId||undefined,hourlyRate:newInstructorId?newInstructorRate:undefined,
         branch,
         details,
@@ -272,7 +297,8 @@ const Courses = () => {
         totalHours: totalHours || null,
         courseFee: courseFee || 0
       });
-      toast.success(nextFrom ? `Next level created${nextFrom.chosen.length ? ` with ${nextFrom.chosen.length} students (not paid yet)` : ''}` : 'Cycle created');
+      const joined = (nextFrom?.chosen.length || 0) + (nextFrom?.chosenPending?.length || 0);
+      toast.success(nextFrom ? `${nextFrom.fromPending ? 'Course' : 'Next level'} created${joined ? ` with ${joined} students` : ''}` : 'Cycle created');
       setIsAddModalOpen(false);
       resetForm();
       showJustAdded([created.id], created.branch);
@@ -525,6 +551,7 @@ const Courses = () => {
     if (requestedBranch) setFilterBranch(requestedBranch);
     if (search) setFilterName(search);
     if (status) setFilterStatus(status);
+    if (location.state.fromPending && user.role !== 'user') openFromPending(location.state.fromPending);
     if (create && user.role !== 'user') { if (!parentId) { navigate('/courses', { state: { create: true }, replace: true }); return; } openCreate(); }
     if (openReviewId && payrollAccess) {
       const course = courses.find(c => c.pendingAssignments?.some(p => p.id === openReviewId));
@@ -830,11 +857,11 @@ const Courses = () => {
 
             <h3 className="appearance-text-xl appearance-font-bold appearance-mb-4 appearance-text-emerald-900 flex items-center gap-2">
 
-              <Plus size={20} className="appearance-text-emerald-600" /> {nextFrom ? 'Create next level' : 'Create Cycle'}
+              <Plus size={20} className="appearance-text-emerald-600" /> {nextFrom ? (nextFrom.fromPending ? 'Create course for waiting students' : 'Create next level') : 'Create Cycle'}
 
             </h3>
 
-            {nextFrom && <p className="next-level-note">Follows <strong>{nextFrom.name}</strong>. Same umbrella and branch; change anything below before saving.</p>}
+            {nextFrom && (nextFrom.linkOptions ? <label className="next-level-note">Follows<select className="input-field" value={nextFrom.id} onChange={e => setNextFrom(n => ({ ...n, id: e.target.value }))}><option value="">A fresh start, not linked to an earlier level</option>{nextFrom.linkOptions.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label> : <p className="next-level-note">Follows <strong>{nextFrom.name}</strong>. Same umbrella and branch; change anything below before saving.</p>)}
             <form onSubmit={handleAddSubmit} className="flex flex-col gap-4">
 
               <div>
@@ -882,7 +909,8 @@ const Courses = () => {
               </div>
 
               <CycleScheduleFields value={schedule} onChange={setSchedule} />
-              {nextFrom && <fieldset className="next-level-students"><legend>Students carried over · {nextFrom.chosen.length} of {nextFrom.students.length}</legend><small className="muted">They join unpaid at the standard fee; record their payments on the new cycle.</small>{nextFrom.students.length ? nextFrom.students.map(st => <label key={st.id} className="policy-check"><input type="checkbox" checked={nextFrom.chosen.includes(st.id)} onChange={e => setNextFrom(n => ({ ...n, chosen: e.target.checked ? [...n.chosen, st.id] : n.chosen.filter(x => x !== st.id) }))} /><span dir="auto">{st.name}</span></label>) : <small className="muted">No students in the previous level.</small>}</fieldset>}
+              {nextFrom?.pending?.length > 0 && <fieldset className="next-level-students"><legend>Waiting students · {nextFrom.chosenPending.length} of {nextFrom.pending.length}</legend><small className="muted">Ticked because they are waiting for this course. What they paid while waiting moves with them.</small>{nextFrom.pending.map(i => <div key={i.key} className="next-level-waiting"><label className="policy-check"><input type="checkbox" checked={nextFrom.chosenPending.includes(i.key)} onChange={e => setNextFrom(n => ({ ...n, chosenPending: e.target.checked ? [...n.chosenPending, i.key] : n.chosenPending.filter(x => x !== i.key) }))} /><span dir="auto">{i.name}</span><span className="waiting-tag">{i.testId ? 'tested' : 'waiting'}</span></label>{nextFrom.chosenPending.includes(i.key) && courseFee !== '' && <TuitionChoice item={i} fee={courseFee} value={nextFrom.choices[i.key]} onChange={v => setNextFrom(n => ({ ...n, choices: { ...n.choices, [i.key]: v } }))} />}</div>)}{nextFrom.chosenPending.some(k => { const i = nextFrom.pending.find(x => x.key === k); return i && courseFee !== '' && needsChoice(i, courseFee) && !nextFrom.choices[k]?.tuitionType; }) && <small className="alert-error">Choose full, discounted or exempt for each student whose payment differs from the fee.</small>}</fieldset>}
+              {nextFrom && nextFrom.students.length > 0 && <fieldset className="next-level-students"><legend>{nextFrom.pending?.length ? 'Others in the course (not waiting)' : 'Students carried over'} · {nextFrom.chosen.length} of {nextFrom.students.length}</legend><small className="muted">They join unpaid at the standard fee; record their payments on the new cycle.</small>{nextFrom.students.length ? nextFrom.students.map(st => <label key={st.id} className="policy-check"><input type="checkbox" checked={nextFrom.chosen.includes(st.id)} onChange={e => setNextFrom(n => ({ ...n, chosen: e.target.checked ? [...n.chosen, st.id] : n.chosen.filter(x => x !== st.id) }))} /><span dir="auto">{st.name}</span></label>) : <small className="muted">No students in the previous level.</small>}</fieldset>}
               {payrollAccess && <><div className="employee-choice-field"><span className="input-label">Employee (optional)</span><EmployeeChoice employees={instructorsList} courseId={nextFrom ? nextFrom.parentCourseId : parentId} courseName={nextFrom ? nextFrom.umbrellaName : parentCourse?.name} value={newInstructorId} onChange={setNewInstructorId}/></div>{newInstructorId&&<label>Hourly rate (EGP) *<input className="input-field" type="number" min="0" step="0.01" required value={newInstructorRate} onChange={e=>setNewInstructorRate(e.target.value)}/><RateSuggestion suggestion={newRateSuggestion} value={newInstructorRate} onUse={setNewInstructorRate}/></label>}</>}
 <div className="flex gap-4">
 
