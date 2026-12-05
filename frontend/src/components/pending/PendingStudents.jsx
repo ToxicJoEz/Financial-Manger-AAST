@@ -4,13 +4,13 @@ import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, m } from 'framer-motion';
 import { SmoothRegion } from '../WorkspaceMotion';
-import { Hourglass, ClipboardCheck, Plus, ArrowRight, UserX, RotateCcw, Wallet, ListPlus, X, Trash2, AlertTriangle } from 'lucide-react';
+import { Hourglass, ClipboardCheck, Plus, ArrowRight, UserX, RotateCcw, Wallet, ListPlus, X, Trash2, AlertTriangle, Phone } from 'lucide-react';
 import { canSeePayroll } from '../../utils/access';
 import Dialog from '../Dialog';
 import PrivateBadge from '../PrivateBadge';
 import CustomFilterDropdown from '../CustomFilterDropdown';
 import PaymentFields from '../PaymentFields';
-import { money } from '../WorkspaceUI';
+import { money, initials } from '../WorkspaceUI';
 import { useNames } from '../../context/NamesContext';
 import { getBranchColor } from '../../utils/branchColors';
 import { WaitingListDialog, PlaceInCourseDialog } from './PendingParts';
@@ -21,7 +21,15 @@ import '../../styles/_pending.scss';
 const day = d => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' });
 // Gentle motion: rows and groups fade and glide in and out; the list cross-fades between Pending and Dropped.
 const ease = [0.22, 1, 0.36, 1];
-const rowMotion = { layout: 'position', initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, x: 16, transition: { duration: 0.22, ease } }, transition: { duration: 0.3, ease } };
+const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0, transition: { duration: 0.2, ease } }, transition: { duration: 0.28, ease } };
+// The same student cells as the Students tab.
+function Who({ student }) {
+  return <div className="student-info-cell"><span className="student-avatar">{initials(student.name)}</span><div className="student-name-block"><span className="student-name-text" dir="auto">{student.name}</span>{student.englishName && <span>{student.englishName}</span>}</div></div>;
+}
+function Contact({ student }) {
+  return student.mobile ? <span className="student-contact-link"><Phone size={13} />{student.mobile}</span> : <span className="student-no-contact">No phone registered</span>;
+}
+const Act = ({ title, danger, onClick, children }) => <button type="button" className={'student-action-btn' + (danger ? ' is-danger' : '')} aria-label={title} title={title} onClick={onClick}>{children}</button>;
 const levelName = w => `${w.parentCourse.name}${w.level != null ? ' ' + w.level : ''}`;
 
 function Branch({ code }) {
@@ -94,38 +102,48 @@ export default function PendingStudents({ user }) {
 
       <section className="pending-section">
         <h3><Hourglass size={17} />{dropped ? 'Dropped while waiting for a course' : 'Pending for a course'}<span>{data.waiting.length}</span></h3>
-        <AnimatePresence initial={false} mode="popLayout">{!groups.length ? <m.p key="empty" {...rowMotion} className="muted pending-empty">{dropped ? 'Nobody dropped.' : 'Nobody is waiting for a course. Use “Add to waiting list” on a student, or “Register for next level” on a finished course in their details.'}</m.p> : groups.map(g => {
+        <AnimatePresence initial={false} mode="popLayout">{!groups.length ? <m.p key="empty" {...fade} className="muted pending-empty">{dropped ? 'Nobody dropped.' : 'Nobody is waiting for a course. Use “Add to waiting list” on a student, or “Register for next level” on a finished course in their details.'}</m.p> : groups.map(g => {
           const keys = g.rows.map(w => 'p:' + w.id);
-          return <m.article key={g.key} {...rowMotion} className="pending-group">
-            <header>{canAct && !dropped && <input type="checkbox" aria-label={`Select everyone waiting for ${levelName(g.rows[0])}`} checked={keys.every(k => picked.includes(k))} onChange={() => toggleAll(keys)} />}<strong>{levelName(g.rows[0])}</strong><PrivateBadge record={g.umbrella} /><Branch code={g.branch} /><span className="pending-count">{g.rows.length} waiting</span></header>
-            <ul><AnimatePresence initial={false}>{g.rows.map(w => <m.li key={w.id} {...rowMotion}>
-              {canAct && !dropped && <input type="checkbox" aria-label={'Select ' + w.student.name} checked={picked.includes('p:' + w.id)} onChange={() => toggle('p:' + w.id)} />}
-              <div className="pending-who"><strong dir="auto">{w.student.name}</strong><small>{w.student.mobile || 'No phone'}{w.student.registrationNumber ? ' · Reg. ' + w.student.registrationNumber : ''}</small></div>
-              <span className="pending-why">{w.kind === 'NEXT_LEVEL' ? `Next level after ${w.fromCycle?.name || 'their course'}` : w.placementTestId ? 'After a placement test' : 'Waiting list'}{w.note && <small dir="auto">{w.note}</small>}</span>
-              {money_(w)}
-              <small className="pending-by">{dropped ? `Dropped ${w.droppedAt ? day(w.droppedAt) : ''} by ${nameOf(w.droppedBy)}${w.dropReason ? ' · ' + w.dropReason : ''}` : `Added ${day(w.createdAt)} by ${nameOf(w.createdBy)}`}</small>
-              {canAct && <span className="pending-row-actions">{dropped
-                ? <><button type="button" className="text-button" onClick={() => act(`/pending/${w.id}/restore`)}><RotateCcw size={13} />Restore</button><button type="button" className="text-button danger" onClick={() => setDropping({ kind: 'pending', row: w, mode: 'delete' })}><Trash2 size={13} />Delete</button></>
-                : <>{canPay && w.plan === 'LATER' && <button type="button" className="text-button" onClick={() => setPaying(w)}><Wallet size={13} />Record payment</button>}<button type="button" className="text-button danger" onClick={() => setDropping({ kind: 'pending', row: w })}><UserX size={13} />Remove</button></>}</span>}
-            </m.li>)}</AnimatePresence></ul>
-          </m.article>;
+          return <m.div key={g.key} {...fade} className="pending-block">
+            <div className="pending-block-head">{canAct && !dropped && <input type="checkbox" aria-label={`Select everyone waiting for ${levelName(g.rows[0])}`} checked={keys.every(k => picked.includes(k))} onChange={() => toggleAll(keys)} />}<strong>{levelName(g.rows[0])}</strong><PrivateBadge record={g.umbrella} /><Branch code={g.branch} /><span className="pending-count">{g.rows.length} waiting</span></div>
+            <div className="students-card"><div className="overflow-x-auto"><table className="students-table pending-table">
+              <thead><tr>{canAct && !dropped && <th className="select-column" />}<th>Student</th><th>Registration ID</th><th>Contact</th><th>Waiting for</th>{canPay && <th>Payment</th>}<th>{dropped ? 'Dropped' : 'Added'}</th>{canAct && <th className="students-presentation-24">Actions</th>}</tr></thead>
+              <tbody><AnimatePresence initial={false}>{g.rows.map(w => <m.tr key={w.id} {...fade}>
+                {canAct && !dropped && <td className="select-column"><input type="checkbox" aria-label={'Select ' + w.student.name} checked={picked.includes('p:' + w.id)} onChange={() => toggle('p:' + w.id)} /></td>}
+                <td><Who student={w.student} /></td>
+                <td><span className="student-reg-badge">{w.student.registrationNumber || 'Not issued'}</span></td>
+                <td><Contact student={w.student} /></td>
+                <td><span className="pending-why">{w.kind === 'NEXT_LEVEL' ? `Next level after ${w.fromCycle?.name || 'their course'}` : w.placementTestId ? 'After a placement test' : 'Waiting list'}{w.note && <small dir="auto">{w.note}</small>}</span></td>
+                {canPay && <td>{money_(w)}</td>}
+                <td><span className="muted">{dropped ? <>{w.droppedAt ? day(w.droppedAt) : ''} · {nameOf(w.droppedBy)}{w.dropReason && <small className="pending-reason">{w.dropReason}</small>}</> : <>{day(w.createdAt)} · {nameOf(w.createdBy)}</>}</span></td>
+                {canAct && <td><div className="student-actions-cell">{dropped
+                  ? <><Act title="Restore to pending" onClick={() => act(`/pending/${w.id}/restore`)}><RotateCcw size={15} /></Act><Act danger title="Delete permanently" onClick={() => setDropping({ kind: 'pending', row: w, mode: 'delete' })}><Trash2 size={15} /></Act></>
+                  : <>{canPay && w.plan === 'LATER' && <Act title="Record payment" onClick={() => setPaying(w)}><Wallet size={15} /></Act>}<Act title="Drop (kept, can be restored)" onClick={() => setDropping({ kind: 'pending', row: w, mode: 'drop' })}><UserX size={15} /></Act><Act danger title="Delete permanently" onClick={() => setDropping({ kind: 'pending', row: w, mode: 'delete' })}><Trash2 size={15} /></Act></>}</div></td>}
+              </m.tr>)}</AnimatePresence></tbody>
+            </table></div></div>
+          </m.div>;
         })}</AnimatePresence>
       </section>
 
       <section className="pending-section">
         <h3><ClipboardCheck size={17} />{dropped ? 'Dropped after a test' : 'Pending after a test'}<span>{tested.length}</span></h3>
-        {!tested.length ? <p className="muted pending-empty">{dropped ? 'Nobody dropped.' : 'Everyone tested is placed or waiting for a course.'}</p> : <article className="pending-group">
-          {canAct && !dropped && <header><input type="checkbox" aria-label="Select all tested students" checked={tested.every(t => picked.includes('t:' + t.id))} onChange={() => toggleAll(tested.map(t => 't:' + t.id))} /><strong>Tested, not placed</strong><span className="pending-count">by branch</span></header>}
-          <ul><AnimatePresence initial={false}>{tested.map(t => <m.li key={t.id} {...rowMotion}>
-            {canAct && !dropped && <input type="checkbox" aria-label={'Select ' + t.student.name} checked={picked.includes('t:' + t.id)} onChange={() => toggle('t:' + t.id)} />}
-            <div className="pending-who"><strong dir="auto">{t.student.name}</strong><small>{t.student.mobile || 'No phone'}</small></div>
-            <span className="pending-why"><Branch code={t.branch} /> Score {t.score}/55 · suggested {t.level}{t.purpose ? ' · ' + t.purpose : ''}</span>
-            <small className="pending-by">{dropped ? `Dropped by ${nameOf(t.droppedBy)}${t.dropReason ? ' · ' + t.dropReason : ''}` : `Tested ${day(t.testedAt)}`}</small>
-            {canAct && <span className="pending-row-actions">{dropped
-              ? <><button type="button" className="text-button" onClick={() => act(`/pending/tests/${t.id}/restore`)}><RotateCcw size={13} />Restore</button>{canSeePayroll(user) && <button type="button" className="text-button danger" onClick={() => setDropping({ kind: 'test', row: t, mode: 'delete' })}><Trash2 size={13} />Delete</button>}</>
-              : <><button type="button" className="text-button" onClick={() => setWaitingFor(t)}><ListPlus size={13} />Waiting list</button><button type="button" className="text-button danger" onClick={() => setDropping({ kind: 'test', row: t })}><UserX size={13} />Remove</button></>}</span>}
-          </m.li>)}</AnimatePresence></ul>
-        </article>}
+        {!tested.length ? <p className="muted pending-empty">{dropped ? 'Nobody dropped.' : 'Everyone tested is placed or waiting for a course.'}</p> : <div className="pending-block">
+          <div className="pending-block-head">{canAct && !dropped && <input type="checkbox" aria-label="Select all tested students" checked={tested.every(t => picked.includes('t:' + t.id))} onChange={() => toggleAll(tested.map(t => 't:' + t.id))} />}<strong>Tested, not placed</strong><span className="pending-count">by branch</span></div>
+          <div className="students-card"><div className="overflow-x-auto"><table className="students-table pending-table">
+            <thead><tr>{canAct && !dropped && <th className="select-column" />}<th>Student</th><th>Registration ID</th><th>Contact</th><th>Test result</th><th>{dropped ? 'Dropped' : 'Tested'}</th>{canAct && <th className="students-presentation-24">Actions</th>}</tr></thead>
+            <tbody><AnimatePresence initial={false}>{tested.map(t => <m.tr key={t.id} {...fade}>
+              {canAct && !dropped && <td className="select-column"><input type="checkbox" aria-label={'Select ' + t.student.name} checked={picked.includes('t:' + t.id)} onChange={() => toggle('t:' + t.id)} /></td>}
+              <td><Who student={t.student} /></td>
+              <td><span className="student-reg-badge">{t.student.registrationNumber || 'Not issued'}</span></td>
+              <td><Contact student={t.student} /></td>
+              <td><span className="pending-why"><span><Branch code={t.branch} /> Score <b>{t.score}/55</b></span><small className="pending-suggested">Suggested {t.level}{t.purpose ? ' · ' + t.purpose : ''}</small></span></td>
+              <td><span className="muted">{dropped ? <>{nameOf(t.droppedBy)}{t.dropReason && <small className="pending-reason">{t.dropReason}</small>}</> : day(t.testedAt)}</span></td>
+              {canAct && <td><div className="student-actions-cell">{dropped
+                ? <><Act title="Restore to pending" onClick={() => act(`/pending/tests/${t.id}/restore`)}><RotateCcw size={15} /></Act>{canSeePayroll(user) && <Act danger title="Delete the test permanently" onClick={() => setDropping({ kind: 'test', row: t, mode: 'delete' })}><Trash2 size={15} /></Act>}</>
+                : <><Act title="Add to waiting list" onClick={() => setWaitingFor(t)}><ListPlus size={15} /></Act><Act title="Drop (kept, can be restored)" onClick={() => setDropping({ kind: 'test', row: t, mode: 'drop' })}><UserX size={15} /></Act>{canSeePayroll(user) && <Act danger title="Delete the test permanently" onClick={() => setDropping({ kind: 'test', row: t, mode: 'delete' })}><Trash2 size={15} /></Act>}</>}</div></td>}
+            </m.tr>)}</AnimatePresence></tbody>
+          </table></div></div>
+        </div>}
       </section>
     </>}</SmoothRegion>
 

@@ -97,3 +97,15 @@ label.next-level-note { display: grid; gap: 6px; }
 }
 .pending-sure { display: flex !important; align-items: center; gap: 8px; font-weight: 650; color: #8f1f30 !important; }
 @media (max-width: 600px) { .pending-remove-choice { grid-template-columns: 1fr; } }
+
+// The lists look like the Students table: one table per group, under a small heading.
+.pending-block { display: grid; gap: 8px; }
+.pending-block-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 0 4px;
+  strong { font-size: 15px; color: #1f3253; } .private-course-badge, .group-course-badge, .online-course-badge { margin-inline: 0; }
+  input[type=checkbox] { width: 16px; height: 16px; }
+}
+.pending-table { td { vertical-align: middle; } .pending-why { display: grid; gap: 3px; } }
+.student-name-text { font-weight: 650; color: #22345a; }
+.pending-suggested { color: #6b7c96 !important; }
+.pending-reason { display: block; margin-top: 2px; color: #8a6a2c; }
+.student-action-btn.is-danger { color: #b74651; &:hover { background: #fdecef; color: #9c2537; } }
