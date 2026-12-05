@@ -12,7 +12,7 @@ import { money } from '../components/WorkspaceUI';
 import OnlineToggle from '../components/OnlineToggle';
 import { AuthContext } from '../context/AuthContext';
 import { PageHeading } from '../components/WorkspaceUI';
-import { MotionTab } from '../components/WorkspaceMotion';
+import { MotionTab, SmoothRegion } from '../components/WorkspaceMotion';
 import Dialog from '../components/Dialog';
 import CustomFilterDropdown from '../components/CustomFilterDropdown';
 import EnrollmentDialog from '../components/EnrollmentDialog';
@@ -23,26 +23,6 @@ import '../styles/_placements.scss';
 // (score out of 55, recommended level, purpose); admins and the main mod place the student in a cycle. A student is
 // placed as soon as they join any cycle after the test, however that happened.
 const day = d => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' });
-// Cross-fades its content when the key changes while the box glides to the new height (no holding the old
-// height and then snapping).
-function SmoothRegion({ transitionKey, children }) {
-  const inner = useRef(null);
-  const [height, setHeight] = useState(null);
-  useLayoutEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setHeight(entry.contentRect.height));
-    observer.observe(inner.current);
-    return () => observer.disconnect();
-  }, []);
-  return <div className="smooth-region" style={{ height: height ?? 'auto' }}>
-    <div ref={inner} className="smooth-region-inner">
-      {/* The leaving content is lifted out of the flow while it fades, so the box never collapses in between
-          (which made the page scrollbar flicker); the height glides straight from old to new. */}
-      <AnimatePresence mode="popLayout" initial={false}>
-        <m.div key={transitionKey} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18, ease: 'easeOut' }}>{children}</m.div>
-      </AnimatePresence>
-    </div>
-  </div>;
-}
 const TABS = [['awaiting', 'Awaiting result', FilePenLine, 'pay'], ['unplaced', 'Not placed yet', Hourglass, 'wait'], ['placed', 'Placed', CircleCheck, 'done'], ['dropped', 'Dropped', UserX, 'archived'], ['all', 'All tests', ClipboardCheck, 'all']];
 // What the student paid for the test (0 when free), with the method and receipt, like tuition.
 function TestPrice({ value, onChange, prefix, locked = false }) {

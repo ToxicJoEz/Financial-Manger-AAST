@@ -72,14 +72,11 @@
 }
 
 // Height glides between tabs instead of holding the old height and snapping.
-.smooth-region { overflow: hidden; transition: height .35s cubic-bezier(.22, 1, .36, 1); }
-@media (prefers-reduced-motion: reduce) { .smooth-region { transition: none; } }
 // The score, easy to spot.
 .placement-score { display: inline-block; min-width: 34px; padding: 2px 8px; border-radius: 7px; background: #eef2ff; color: #24357f; font-size: 13px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
 
 // The table only ever scrolls sideways; never a vertical scrollbar flashing during a transition.
 .placements-panel .table-scroll { overflow-y: hidden; }
-.smooth-region-inner { position: relative; }
 
 // Student details: placement test history.
 .student-tests { margin-bottom: 22px; }

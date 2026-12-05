@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m, useIsPresent, useReducedMotion } from 'framer-motion';
 
 const ease = [0.25, 0.1, 0.25, 1];
@@ -74,4 +74,25 @@ export function MotionTab({ active, children, onClick }) {
       animate={{ opacity: 1, scaleX: 1 }}
       transition={{ duration: reduced ? 0 : 0.3, ease }} />}
   </m.button>;
+}
+
+// Cross-fades its content when the key changes while the box glides to the new height (no holding the old
+// height and then snapping).
+export function SmoothRegion({ transitionKey, children }) {
+  const inner = useRef(null);
+  const [height, setHeight] = useState(null);
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setHeight(entry.contentRect.height));
+    observer.observe(inner.current);
+    return () => observer.disconnect();
+  }, []);
+  return <div className="smooth-region" style={{ height: height ?? 'auto' }}>
+    <div ref={inner} className="smooth-region-inner">
+      {/* The leaving content is lifted out of the flow while it fades, so the box never collapses in between
+          (which made the page scrollbar flicker); the height glides straight from old to new. */}
+      <AnimatePresence mode="popLayout" initial={false}>
+        <m.div key={transitionKey} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18, ease: 'easeOut' }}>{children}</m.div>
+      </AnimatePresence>
+    </div>
+  </div>;
 }

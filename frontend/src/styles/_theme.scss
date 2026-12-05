@@ -415,3 +415,8 @@ th.select-column { font-size: 0 !important; overflow: hidden; }
   .course-detail-modal .course-detail, .course-detail-modal .student-profile-identity, .course-detail-modal .student-profile-facts,
   .audit-detail-modal .audit-overview, .audit-detail-modal .audit-change-list { animation: none; }
 }
+
+// SmoothRegion (WorkspaceMotion.jsx): tab content cross-fades while the box glides to the new height.
+.smooth-region { overflow: hidden; transition: height .35s cubic-bezier(.22, 1, .36, 1); }
+.smooth-region-inner { position: relative; }
+@media (prefers-reduced-motion: reduce) { .smooth-region { transition: none; } }

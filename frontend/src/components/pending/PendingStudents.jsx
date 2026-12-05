@@ -3,7 +3,7 @@ import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, m } from 'framer-motion';
-import { CalmRegion } from '../WorkspaceMotion';
+import { SmoothRegion } from '../WorkspaceMotion';
 import { Hourglass, ClipboardCheck, Plus, ArrowRight, UserX, RotateCcw, Wallet, ListPlus, X } from 'lucide-react';
 import Dialog from '../Dialog';
 import PrivateBadge from '../PrivateBadge';
@@ -88,7 +88,7 @@ export default function PendingStudents({ user }) {
       <button type="button" role="tab" aria-selected={!dropped} className={!dropped ? 'active' : ''} onClick={() => { setView('pending'); setPicked([]); }}><Hourglass size={14} />Pending</button>
       <button type="button" role="tab" aria-selected={dropped} className={dropped ? 'active' : ''} onClick={() => { setView('dropped'); setPicked([]); }}><UserX size={14} />Dropped</button>
     </div>
-    <CalmRegion transitionKey={error ? 'error' : !data ? 'loading' : shown}>{error ? <p className="alert-error" role="alert">{error}</p> : !data ? <div className="loading-state" role="status"><span className="loading-spinner" />Loading pending students…</div> : <>
+    <SmoothRegion transitionKey={error ? 'error' : !data ? 'loading' : shown}>{error ? <p className="alert-error" role="alert">{error}</p> : !data ? <div className="loading-state" role="status"><span className="loading-spinner" />Loading pending students…</div> : <>
       <AnimatePresence initial={false}>{canAct && !dropped && items.length > 0 && <m.div key="bar" className="pending-actions-wrap" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.25, ease }}><div className="pending-actions"><span><b>{items.length}</b> selected</span><button type="button" className="text-button" onClick={() => setPicked([])}>Clear</button><button type="button" className="btn-secondary" onClick={() => startPlacing('existing')}><ArrowRight size={15} />Add to existing course</button><button type="button" className="btn-primary" onClick={() => startPlacing('new')}><Plus size={15} />Create course</button></div></m.div>}</AnimatePresence>
 
       <section className="pending-section">
@@ -126,7 +126,7 @@ export default function PendingStudents({ user }) {
           </m.li>)}</AnimatePresence></ul>
         </article>}
       </section>
-    </>}</CalmRegion>
+    </>}</SmoothRegion>
 
     <AnimatePresence>{dropping && <DropDialog key="drop" target={dropping} onClose={() => setDropping(null)} onSaved={reload} />}</AnimatePresence>
     <AnimatePresence>{paying && <PayDialog key="pay" row={paying} onClose={() => setPaying(null)} onSaved={reload} />}</AnimatePresence>
