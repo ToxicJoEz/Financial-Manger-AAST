@@ -1,9 +1,15 @@
 import prisma, { atomic } from '../db/prisma.js';
+import { REVIEW, RESULT, STARTED } from '../utils/courseReview.js';
 
 // New cycles a branch mod created: the notification points at the cycle itself.
 const CYCLE_TYPES = ['CYCLE_REQUEST', 'CYCLE_APPROVED', 'CYCLE_REJECTED'];
+// One per course: the review waiting for the main mod, the answer to whoever asked, and "a new course started".
+const COURSE_TYPES = [REVIEW, RESULT, STARTED];
+const COURSE_ACTIONS = { REVIEW, RESULT, NEW_COURSE: STARTED };
+const actionOf = type => Object.keys(COURSE_ACTIONS).find(key => COURSE_ACTIONS[key] === type);
+const ABOUT_A_CYCLE = [...CYCLE_TYPES, ...COURSE_TYPES];
 async function cycleDetails(notifications) {
-  const ids = [...new Set(notifications.filter(n => CYCLE_TYPES.includes(n.type)).map(n => n.relatedId))];
+  const ids = [...new Set(notifications.filter(n => ABOUT_A_CYCLE.includes(n.type)).map(n => n.relatedId))];
   if (!ids.length) return new Map();
   const cycles = await prisma.cycle.findMany({
     where: { id: { in: ids.filter(Boolean) } },
@@ -45,7 +51,7 @@ async function requestDetails(notifications) {
   const ids = [
     ...new Set(
       notifications
-        .filter(n => !CYCLE_TYPES.includes(n.type))
+        .filter(n => !ABOUT_A_CYCLE.includes(n.type))
         .map(n => n.relatedId)
         .filter(Boolean)
     )
@@ -67,6 +73,15 @@ async function requestDetails(notifications) {
     : [];
   const byId = new Map(requests.map(r => [r.id, r]));
   return notifications.map(n => {
+    if (COURSE_TYPES.includes(n.type)) {
+      const cycle = cycles.get(n.relatedId) || null;
+      return {
+        ...n,
+        action: actionOf(n.type),
+        status: n.type === REVIEW ? (n.isResolved ? 'RESOLVED' : 'PENDING') : 'OTHER',
+        request: cycle && { ...cycle, kind: 'COURSE', submittedBy: n.type === REVIEW ? null : cycle.submittedBy }
+      };
+    }
     if (CYCLE_TYPES.includes(n.type)) {
       const cycle = cycles.get(n.relatedId) || null;
       return {
@@ -110,9 +125,17 @@ export const getNotificationHistory = async (req, res, next) => {
     if (status || action) {
       if (
         (status && !['PENDING', 'APPROVED', 'REJECTED', 'RESOLVED'].includes(status)) ||
-        (action && !['ASSIGN', 'REMOVE', 'REPLACE', 'CYCLE'].includes(action))
+        (action && !['ASSIGN', 'REMOVE', 'REPLACE', 'CYCLE', ...Object.keys(COURSE_ACTIONS)].includes(action))
       )
         return res.status(400).json({ error: 'Invalid notification filter.' });
+      if (COURSE_ACTIONS[action]) {
+        clauses.push({ type: COURSE_ACTIONS[action] });
+        if (status === 'PENDING') clauses.push({ isResolved: false });
+        else if (status === 'RESOLVED') clauses.push({ isResolved: true });
+        else if (status) clauses.push({ id: '' });
+      }
+    }
+    if ((status || action) && !COURSE_ACTIONS[action]) {
       const related = await prisma.notification.findMany({
         where: own,
         select: { relatedId: true },
@@ -142,6 +165,7 @@ export const getNotificationHistory = async (req, res, next) => {
         { relatedId: { in: requests.map(r => r.id) }, type: { notIn: CYCLE_TYPES } },
         { relatedId: { in: cycles.map(c => c.id) }, type: { in: CYCLE_TYPES } }
       ];
+      if (!action && status === 'PENDING') matching.push({ type: REVIEW, isResolved: false });
       if (!action && status === 'APPROVED') matching.push({ type: 'ASSIGNMENT_APPROVED' });
       if (!action && status === 'REJECTED') matching.push({ type: 'ASSIGNMENT_REJECTED' });
       if (!action && status === 'RESOLVED')

@@ -119,6 +119,8 @@ const ROUTE_ACTIONS = [
   ['POST', 'assignments/:id/approve', 'APPROVE_REQUEST', 'Approve request'],
   ['POST', 'assignments/:id/reject', 'REJECT_REQUEST', 'Reject request'],
   ['DELETE', 'assignments/:id', 'WITHDRAW_REQUEST', 'Withdraw request'],
+  ['PUT', 'assignments/:id', 'CHANGE_REQUEST', 'Change request'],
+  ['POST', 'reviews/:id', 'REVIEW_COURSE', 'Review course requests'],
   ['POST', 'finances/checks', 'MARK_MONEY_CHECKED', 'Mark money as checked'],
   ['POST', 'finances/checks/uncheck', 'UNMARK_MONEY_CHECKED', 'Undo money check'],
   ['POST', 'finances/batches', 'START_PAYMENT_BATCH', 'Start employee payment batch'],

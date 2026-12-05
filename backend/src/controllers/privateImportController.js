@@ -15,6 +15,7 @@ import { importedCycleFinished } from '../utils/academyDate.js';
 import { appendPayment } from '../utils/paymentLedger.js';
 import { savePayrollRecord } from '../utils/payrollRecord.js';
 import { auditContext } from '../utils/auditContext.js';
+import { announceCourse } from '../utils/courseReview.js';
 
 // One private workbook entry is one student. Students whose rows share merged cells form one group,
 // and each group becomes one cycle in a Private umbrella (e.g. "PET 2" -> Private umbrella PET, level 2).
@@ -524,6 +525,8 @@ export const commitPrivateImport = atomic(
         await rememberTeaching({ cycleId: cycle.id, instructorId: employee.id, hourlyRate });
         if (isFinished) await savePayrollRecord(cycle.id);
         cycles.push({ id: cycle.id, name: cycle.name, parentCourseId: sub.id, students: enrolled.length });
+        // Each imported cycle is its own "new course" notification for its branch.
+        await announceCourse(cycle.id, { except: [req.user.id] });
       }
       const audit = auditContext.getStore();
       if (audit)

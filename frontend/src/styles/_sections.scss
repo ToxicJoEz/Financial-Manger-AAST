@@ -159,7 +159,7 @@
 .student-pay-left { margin: 0; font-size: 12px; color: var(--muted); strong { color: var(--ink-strong); } }
 
 // A cycle a branch mod can view but not change (not theirs, or its money was checked).
-.cycle-lock-note { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding: 10px 13px; border: 1px solid #f1dcb0; border-radius: var(--radius-md); background: var(--warning-soft); color: var(--warning); font-size: 12px; font-weight: 600; svg { flex-shrink: 0; } }
+.cycle-lock-note { display: flex; align-items: center; gap: 8px; margin: 14px 0 16px; padding: 10px 13px; border: 1px solid #f1dcb0; border-radius: var(--radius-md); background: var(--warning-soft); color: var(--warning); font-size: 12px; font-weight: 600; svg { flex-shrink: 0; } }
 
 // Team & access: full backup and restore (admins and the main mod).
 .backup-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 22px; padding: 20px 22px; }
@@ -234,7 +234,7 @@
   &.is-pending { border: 1px dashed #d99a2b; background: var(--warning-soft); color: var(--warning); }
   &.is-rejected { border: 1px solid #f3c0c0; background: #fdecec; color: #b42318; }
 }
-.cycle-approval { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 0; padding: 12px 14px; border: 1px dashed #e0b45c; border-radius: var(--radius-md); background: var(--warning-soft);
+.cycle-approval { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 16px; padding: 12px 14px; border: 1px dashed #e0b45c; border-radius: var(--radius-md); background: var(--warning-soft);
   > p { flex: 1 1 260px; margin: 0; color: var(--warning); font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: flex-start; svg { flex-shrink: 0; margin-top: 1px; } }
   &.is-rejected { border-style: solid; border-color: #f3c0c0; background: #fdecec; > p { color: #b42318; } }
   .cycle-approval-actions { display: flex; flex-wrap: wrap; gap: 8px; }

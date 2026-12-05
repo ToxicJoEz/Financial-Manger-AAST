@@ -131,7 +131,8 @@ try {
   assert.equal((await req('/assignments/' + request.pending.id, 'GET', undefined, fouad)).status, 403);
   const fouadUser = await prisma.user.findUnique({ where: { username: 'fouad-mod' } });
   assert.equal(await prisma.notification.count({ where: { userId: fouadUser.id, relatedId: request.pending.id } }), 0);
-  assert(await prisma.notification.count({ where: { userId: mainMod.user.id, relatedId: request.pending.id } }));
+  // The main mod hears through the course review (one notification per course).
+  assert(await prisma.notification.count({ where: { userId: mainMod.user.id, relatedId: 'cycle-pet-1', type: 'COURSE_REVIEW' } }));
   ok(await req('/assignments/' + request.pending.id + '/approve', 'POST', { hourlyRate: 150 }, main));
   // Otherwise the Fouad mod works like any mod: e.g. creating a cycle and collecting tuition.
   const cycle = ok(

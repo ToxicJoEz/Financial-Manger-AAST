@@ -105,6 +105,19 @@ user's id), put it in `localStorage.token`, and use the preview browser. Local a
 (main mod), `main-admin` (admin), `marwa` (Fouad mod), `test11` and `Ahmed-Ibrahim` (instructors). Remove the
 token and any test records afterwards.
 
+## Notifications
+
+- Requests from branch mods and users (a new cycle, add / replace / remove an employee, close hours) wait in ONE
+  "course review" per course for admins and the main mod (`COURSE_REVIEW`, `utils/courseReview.js`
+  `refreshReview`). The review screen (`CourseReviewDialog.jsx`, `/api/reviews/:cycleId`) accepts, changes, rejects
+  or leaves each item; rejecting a new cycle rejects everything on it.
+- Whoever asked gets one answer per review (`REVIEW_RESULT`), with changes in a few words. They can change or
+  withdraw a request while it waits (`PUT` / `DELETE /api/assignments/:id`).
+- A new running cycle (made by a manager, or approved) is announced (`COURSE_STARTED`) to its branch's mods and users
+  and its instructors with an account, never to its creator, admins or the main mod. Excel imports: one per cycle.
+- Checks, placement tests and final tests send no notifications. Older notification types (CYCLE_REQUEST,
+  ASSIGNMENT_REQUEST…) still exist in the live data and still display.
+
 ## Paused ideas
 
 "Pending students" (tested not placed, waiting list, waiting for next level) is designed but not built; see the

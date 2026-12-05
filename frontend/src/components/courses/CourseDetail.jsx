@@ -8,7 +8,10 @@ import { classTimeLabel } from '../CycleScheduleFields';
 import StudentTuitionRow from '../StudentTuitionRow';
 import CycleAttendance from './AttendanceGrid';
 import FinalTestPanel from './FinalTestPanel';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { CourseReviewContext } from '../../context/RequestReviewContext';
+import RequestEditDialog from '../RequestEditDialog';
+import { AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { Clock3, MapPin, CalendarDays, GraduationCap, DollarSign, Hourglass, ThumbsUp, XCircle } from 'lucide-react';
@@ -36,6 +39,15 @@ export function CourseDetail({
   onNextLevel
 }) {
   const { nameOf } = useNames();
+  // Everything waiting on this course is reviewed together (admins and the main mod).
+  const openCourseReview = useContext(CourseReviewContext);
+  const [editingRequest, setEditingRequest] = useState(null), [withdrawing, setWithdrawing] = useState(null);
+  async function withdraw(pa) {
+    setWithdrawing(pa.id);
+    try { await axios.delete('/assignments/' + pa.id); toast.success('Request withdrawn'); window.dispatchEvent(new Event('assignments-updated')); }
+    catch (e) { toast.error(e.response?.data?.error || 'The request could not be withdrawn.'); }
+    finally { setWithdrawing(null); }
+  }
 
   const manager = user.role !== 'user';
   // Branch mods, two lock levels: the cycle's details lock once the main mod approves it; its students stay open
@@ -54,24 +66,6 @@ export function CourseDetail({
     [closeHoursValue, setCloseHoursValue] = useState(''),
     [busyClose, setBusyClose] = useState(false),
     [reopenFor, setReopenFor] = useState(null);
-  // A cycle a branch mod created waits for the main mod: approve, edit, or reject (with a reason).
-  const [rejecting, setRejecting] = useState(false),
-    [rejectReason, setRejectReason] = useState(''),
-    [deciding, setDeciding] = useState(false);
-  async function decide(approve) {
-    setDeciding(true);
-    try {
-      const { data } = await axios.post(`/cycles/${course.id}/${approve ? 'approve' : 'reject'}`, approve ? {} : { reason: rejectReason });
-      toast.success(data.message);
-      setRejecting(false);
-      window.dispatchEvent(new Event('notifications-updated'));
-      onPaymentsChanged?.();
-    } catch (e) {
-      toast.error(e.response?.data?.error || 'That could not be saved.');
-    } finally {
-      setDeciding(false);
-    }
-  }
   const totalHours = Number(course.totalHours) || 0;
   const hoursLeft = Math.round((totalHours - (course.instructors || []).filter(ci => ci.closedAt).reduce((n, ci) => n + Number(ci.hoursTaught || 0), 0)) * 100) / 100;
   const startClose = ci => { setCloseFor(ci.id); setCloseHoursValue(String(hoursLeft)); };
@@ -132,9 +126,8 @@ export function CourseDetail({
         {(course.previousCycle || course.nextCycles?.length > 0) && <p className="level-links"><Link2 size={14} />{course.previousCycle && <span>Follows <strong>{course.previousCycle.name}</strong></span>}{course.nextCycles?.length > 0 && <span>Continued in <strong>{course.nextCycles.map(n => n.name).join(', ')}</strong></span>}</p>}
         {course.approvalStatus === 'PENDING' && !course.archivedAt && <div className="cycle-approval" role="note">
           <p><Hourglass size={16} aria-hidden="true" />{payroll ? `A branch mod created this cycle in ${course.branch}. Check its details, edit anything that is wrong, then approve or reject it.` : 'Waiting for the main mod to approve this cycle. You can keep editing it until then. Once approved, its details are locked, but you can still add and manage students.'}</p>
-          {payroll && !rejecting && <div className="cycle-approval-actions"><button type="button" className="btn-primary" disabled={deciding} onClick={() => decide(true)}><ThumbsUp size={15} />Approve</button>{!readOnlyProp && <button type="button" className="btn-secondary" disabled={deciding} onClick={onEdit}><Edit2 size={15} />Edit details</button>}<button type="button" className="btn-secondary" disabled={deciding} onClick={() => setRejecting(true)}><XCircle size={15} />Reject</button></div>}
-          {payroll && rejecting && <div className="cycle-approval-reason"><textarea className="input-field" maxLength={500} autoFocus placeholder="Reason (optional) — the branch mod sees it" value={rejectReason} onChange={e => setRejectReason(e.target.value)} /><div className="cycle-approval-actions"><button type="button" className="btn-secondary" disabled={deciding} onClick={() => setRejecting(false)}>Back</button><button type="button" className="btn-primary btn-danger-solid" disabled={deciding} onClick={() => decide(false)}>{deciding ? 'Rejecting…' : 'Reject and archive'}</button></div></div>}
-        </div>}
+          {payroll && <div className="cycle-approval-actions"><button type="button" className="btn-primary" onClick={() => openCourseReview(course.id)}><ThumbsUp size={15} />Review course and requests</button></div>}
+                  </div>}
         {course.approvalStatus === 'REJECTED' && <div className="cycle-approval is-rejected" role="note"><p><XCircle size={16} aria-hidden="true" />Rejected by the main mod and archived.{course.rejectionReason ? ` Reason: ${course.rejectionReason}` : ''}{payroll ? ' Restoring it approves it.' : ''}</p></div>}
         {manager && course.lockedReason && !readOnlyProp && <p className="cycle-lock-note" role="note"><Lock size={15} aria-hidden="true" /><span>{course.lockedReason}{!teamReadOnly && !course.isFinished && !course.archivedAt && ' You can still request employee changes.'}</span></p>}
         {/* A branch mod can start the next level of any cycle in their branch, even one locked for them; it waits for approval. */}
@@ -208,7 +201,7 @@ export function CourseDetail({
 
                 </span>
 
-                {payroll && !readOnly ? <button className="btn-secondary" onClick={() => onReview(pa)}>Review</button> : <span className="status-badge status-pending">Awaiting review</span>}
+                {payroll && !readOnly ? <button className="btn-secondary" onClick={() => openCourseReview(course.id)}>Review</button> : pa.submittedBy?.username === user.username && !course.archivedAt ? <span className="pending-request-own">{pa.type !== 'REMOVE' && <button type="button" className="text-button" onClick={() => setEditingRequest(pa)}>Change</button>}<button type="button" className="text-button danger" disabled={withdrawing === pa.id} onClick={() => withdraw(pa)}>{withdrawing === pa.id ? 'Withdrawing…' : 'Withdraw'}</button><span className="status-badge status-pending">Awaiting review</span></span> : <span className="status-badge status-pending">Awaiting review</span>}
 
               </div>)}
 
@@ -322,5 +315,6 @@ export function CourseDetail({
 
       </section>
 
+      <AnimatePresence>{editingRequest && <RequestEditDialog key={editingRequest.id} request={editingRequest} course={course} onClose={() => setEditingRequest(null)} />}</AnimatePresence>
     </div>;
 }

@@ -1,0 +1,41 @@
+// The course review: one card per thing waiting on a course, each with Accept / Reject / Later.
+// A fixed size from the first frame, so it never jumps when the review finishes loading; long reviews scroll inside.
+.course-review { width: min(720px, 100%); height: min(760px, calc(100vh - 48px)); overflow-y: auto; padding: 26px; display: flex; flex-direction: column; gap: 14px;
+  > .loading-state, > .empty-state, > .alert-error { margin: auto 0; }
+  .approval-heading { margin-bottom: 4px; h2 { font-size: 20px; } > .icon-button { margin-left: auto; align-self: flex-start; } }
+  .review-summary { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: #5d6f8b;
+    .approval-branch { margin-left: 0; }
+    .review-all { margin-left: auto; display: flex; gap: 14px; .danger { color: #b74651; } }
+  }
+  .review-item { border: 1px solid #e0e7f1; border-radius: 14px; padding: 14px 16px; background: #fff; transition: border-color .2s, background .2s;
+    > header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      > div:not(.review-choice) { flex: 1; min-width: 180px; display: grid; gap: 3px; strong { font-size: 14.5px; color: #253a59; } small { font-size: 12px; color: #74849c; } }
+    }
+    &.is-approve { border-color: #b9e3cf; background: #f6fcf9; }
+    &.is-reject { border-color: #f0c9cf; background: #fff7f8; }
+  }
+  .review-item-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: #eef2fb; color: #4966af; flex-shrink: 0; }
+  .review-choice { display: inline-flex; border: 1px solid #d8e0ed; border-radius: 10px; overflow: hidden; background: #fff;
+    button { display: inline-flex; align-items: center; gap: 5px; padding: 7px 11px; border: 0; background: transparent; font: inherit; font-size: 12.5px; font-weight: 650; color: #5b6c88; cursor: pointer;
+      & + button { border-left: 1px solid #e3e9f2; }
+      &.is-on { background: #eef2fb; color: #2f4a86; }
+      &.is-on.is-accept { background: #0f7a55; color: #fff; }
+      &.is-on.is-reject { background: #b74651; color: #fff; }
+      &:disabled { cursor: not-allowed; opacity: .75; }
+    }
+  }
+  .review-item-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px;
+    label { display: grid; gap: 6px; font-size: 12.5px; font-weight: 650; color: #3c506c; min-width: 0; }
+    > label:first-child:has(.employee-choice) { grid-column: 1 / -1; }
+    p { grid-column: 1 / -1; margin: 0; }
+  }
+  .review-edit-toggle { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .review-changed { font-size: 11.5px; font-weight: 650; color: #8b5b14; background: #fff5df; border-radius: 6px; padding: 2px 8px; }
+  .review-course-form { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e6ecf4; .cycle-schedule-fields { margin: 0; } }
+  .review-warning { margin: 10px 0 0; font-size: 12.5px; color: #b74651; }
+  .review-reason { display: grid; gap: 6px; font-size: 12.5px; font-weight: 650; color: #3c506c; textarea { min-height: 64px; } }
+  .approval-actions { justify-content: flex-end; margin-top: 4px; }
+}
+@media (max-width: 600px) {
+  .course-review { padding: 18px; .review-item-edit { grid-template-columns: 1fr; } }
+}

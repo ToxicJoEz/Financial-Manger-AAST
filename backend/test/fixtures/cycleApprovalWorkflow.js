@@ -84,7 +84,7 @@ try {
   const mainUser = await prisma.user.findUnique({ where: { username: 'Youssef Wael' } });
   const inbox = ok(await req('/notifications/history', 'GET', undefined, main)).items;
   const request = inbox.find(n => n.relatedId === pending.id);
-  assert(request && request.action === 'CYCLE' && request.status === 'PENDING', JSON.stringify(request));
+  assert(request && request.action === 'REVIEW' && request.status === 'PENDING', JSON.stringify(request));
   assert(ok(await req('/attention', 'GET', undefined, main)).cyclesToApprove >= 1);
   const listed = ok(await req('/cycles?status=pending&parentCourseId=course-ielts', 'GET', undefined, main));
   assert(listed.rows.some(r => r.id === pending.id), 'pending cycles show under Pending');
@@ -134,7 +134,7 @@ try {
     assert.equal(await employeeCount(cycle.id), 0, 'nothing changes before approval');
     assert(
       await prisma.notification.findFirst({
-        where: { userId: mainUser.id, relatedId: asked.pending.id, type: 'ASSIGNMENT_REQUEST' }
+        where: { userId: mainUser.id, relatedId: cycle.id, type: 'COURSE_REVIEW', isResolved: false }
       }),
       'the main mod is told'
     );

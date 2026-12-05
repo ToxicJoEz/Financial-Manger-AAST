@@ -104,6 +104,20 @@ function CourseCard({ cycle, students, to, children, heading = 'h2' }) {
   return to ? <Link to={to} className="my-card">{body}</Link> : <section className="my-card is-static">{body}</section>;
 }
 
+// "A new course you teach" notes, until dismissed. Kept short, like the rest of the phone app.
+function NewCourseNotes() {
+  const [notes, setNotes] = useState([]);
+  useEffect(() => {
+    axios.get('/notifications/history', { params: { action: 'NEW_COURSE', unread: true } }).then(({ data }) => setNotes(data.items || [])).catch(() => {});
+  }, []);
+  const dismiss = id => { setNotes(list => list.filter(n => n.id !== id)); axios.put(`/notifications/${id}/read`).catch(() => {}); };
+  if (!notes.length) return null;
+  return <ul className="my-notes" aria-label="New courses">{notes.map(n => <li key={n.id}>
+    <BookOpen size={17} aria-hidden="true" /><span><strong dir="auto">{n.title.replace(/^New course: /, '')}</strong><small>{new DOMParser().parseFromString(n.message, 'text/html').body.textContent}</small></span>
+    <button type="button" aria-label="Dismiss" onClick={() => dismiss(n.id)}><X size={16} /></button>
+  </li>)}</ul>;
+}
+
 function CourseList() {
   const [data, setData] = useState(null), [error, setError] = useState('');
   const [tab, setTab] = useState(() => { try { return sessionStorage.getItem('my-courses-tab') || 'active'; } catch { return 'active'; } });
@@ -114,6 +128,7 @@ function CourseList() {
   const list = data?.[tab] || [];
   return <Shell>
     <h1 className="my-title">My courses</h1>
+    <NewCourseNotes />
     <div className="my-tabs" role="tablist" aria-label="Courses" data-active={tab}>
       <span className="my-tabs-glide" aria-hidden="true" />
       {[['active', 'Active'], ['completed', 'Completed']].map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'active' : ''} onClick={() => choose(value)}>{label}<span>{data ? data[value].length : '…'}</span></button>)}

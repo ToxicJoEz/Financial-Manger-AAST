@@ -58,6 +58,7 @@ test('Vercel API uses persistent PostgreSQL with API rewriting and role privacy'
 test('Course/cycle workflows preserve financial and access invariants', () => fixture('cycleWorkflow.js'));
 test('Online is a tag on cycles and placement tests inside their branch', () => fixture('onlineWorkflow.js'));
 test('Placement test money: income, checks and who can change it', () => fixture('testMoneyWorkflow.js'));
+test('Course reviews: one notification per course, decided item by item; new courses announced', () => fixture('reviewWorkflow.js'));
 test('Excel import preserves student identity, payment integrity and permissions', () => fixture('importWorkflow.js'));
 test('Staff manage students directly without changing finances; imports require a manager', () =>
   fixture('studentApprovalWorkflow.js'));

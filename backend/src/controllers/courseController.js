@@ -1,6 +1,7 @@
 import { rememberTeaching } from '../utils/teachingRates.js';
 import { cycleLocks } from '../utils/cycleLock.js';
 import { isOldOnline, moveOldChain, RETIRED_BY } from '../utils/oldOnline.js';
+import { announceCourse, refreshReview } from '../utils/courseReview.js';
 import { assertMoneyUnlocked } from '../utils/moneyLock.js';
 import { randomUUID } from 'node:crypto';
 import { assertPrivateSeat, assertUmbrellaBranch, levelFor, levelLink, namedCycle } from '../utils/privateCourses.js';
@@ -404,7 +405,9 @@ export const createCourse = atomic(async (req, res, next) => {
       `Created ${cycle.name} (${cycle.branch}${cycle.isOnline ? ', online' : ''}) under ${parent.code || parent.name}${link.previousCycleId ? ' as a next level' : ''}${carried.length ? `; ${carried.length} students carried over unpaid` : ''}${cycle.approvalStatus === 'PENDING' ? '; waiting for approval' : ''}`,
       req.user.username
     );
-    await requestCycleApproval(cycle, req.user);
+    await requestCycleApproval(cycle);
+    // Made by an admin or the main mod: running at once, so the branch hears about it now.
+    if (cycle.approvalStatus === 'APPROVED') await announceCourse(cycle.id, { except: [req.user.id] });
     res.status(201).json(hidePayroll(cycle, req.user));
   } catch (error) {
     if (error.status) return res.status(error.status).json({ error: error.message });
@@ -534,6 +537,7 @@ export const deleteCourse = atomic(async (req, res, next) => {
       where: { id: course.id },
       data: { archivedAt: course.archivedAt || new Date(), archivedBy: course.archivedBy || req.user.username }
     });
+    await refreshReview(course.id, { bump: false });
     await logAction(
       'ARCHIVE_COURSE',
       `Archived ${course.name}; tuition and payroll records retained.`,
@@ -598,19 +602,7 @@ export const assignInstructor = atomic(async (req, res) => {
         }
       });
 
-      const mods = await prisma.user.findMany({
-        where: { OR: [{ role: 'admin' }, { role: 'mod', branchScope: null }] }
-      });
-      const notifications = mods.map(m => ({
-        userId: m.id,
-        title: 'Pending Assignment',
-        message: `<span class="font-bold text-blue-600">@${pending.submittedBy.username}</span> requested to assign <span class="font-bold text-emerald-600">${pending.instructor ? pending.instructor.name : 'instructor'}</span> to <span class="font-bold text-emerald-600">${pending.course.name}</span>.`,
-        type: 'ASSIGNMENT_REQUEST',
-        relatedId: pending.id
-      }));
-      if (notifications.length > 0) {
-        await prisma.notification.createMany({ data: notifications });
-      }
+      await refreshReview(id);
       await logAction(
         'ASSIGN_INSTRUCTOR_PENDING',
         `Requested to assign ${instructor.name} to course ${course.name}`,
@@ -693,19 +685,7 @@ export const removeInstructor = atomic(async (req, res) => {
         }
       });
 
-      const mods = await prisma.user.findMany({
-        where: { OR: [{ role: 'admin' }, { role: 'mod', branchScope: null }] }
-      });
-      const notifications = mods.map(m => ({
-        userId: m.id,
-        title: 'Pending Removal Request',
-        message: `<span class="font-bold text-blue-600">@${req.user.username}</span> requested to remove <span class="font-bold text-red-600">${assignment.instructor ? assignment.instructor.name : 'instructor'}</span> from <span class="font-bold text-emerald-600">${course.name}</span>.`,
-        type: 'ASSIGNMENT_REQUEST',
-        relatedId: pending.id
-      }));
-      if (notifications.length > 0) {
-        await prisma.notification.createMany({ data: notifications });
-      }
+      await refreshReview(id);
 
       const instName = assignment.instructor ? assignment.instructor.name : assignment.instructorId;
       await logAction(
@@ -920,14 +900,7 @@ export const closeInstructorHours = atomic(async (req, res, next) => {
           submittedById: req.user.id
         }
       });
-      const notifications = (await managersToNotify()).map(m => ({
-        userId: m.id,
-        title: 'Close hours request',
-        message: `<span class="font-bold text-blue-600">@${req.user.username}</span> requested to close <span class="font-bold text-emerald-600">${assignment.instructor.name}</span>'s hours at ${hours} h in <span class="font-bold text-emerald-600">${cycle.name}</span>.`,
-        type: 'ASSIGNMENT_REQUEST',
-        relatedId: pending.id
-      }));
-      if (notifications.length) await prisma.notification.createMany({ data: notifications });
+      await refreshReview(id);
       await logAction(
         'CLOSE_HOURS_PENDING',
         `Requested to close ${assignment.instructor.name}'s hours at ${hours} h in ${cycle.name}`,
@@ -1283,6 +1256,8 @@ export const approveCycle = atomic(async (req, res) => {
   });
   if (!claimed.count) return res.status(409).json({ error: 'Someone else already decided on this cycle. Refresh the page.' });
   await announceCycleDecision(cycle, req.user, true);
+  await refreshReview(cycle.id, { bump: false, resolvedBy: req.user.username });
+  await announceCourse(cycle.id, { except: [cycle.createdById, req.user.id] });
   await logAction('APPROVE_CYCLE', `Approved ${cycle.name} (${cycle.branch}); it is now locked for branch mods.`, req.user.username);
   res.json({ message: `${cycle.name} approved.` });
 });
@@ -1306,7 +1281,10 @@ export const rejectCycle = atomic(async (req, res) => {
     }
   });
   if (!claimed.count) return res.status(409).json({ error: 'Someone else already decided on this cycle. Refresh the page.' });
+  // Everything waiting on a rejected cycle is rejected with it.
+  await prisma.pendingAssignment.updateMany({ where: { courseId: cycle.id, status: 'PENDING' }, data: { status: 'REJECTED', resolvedById: req.user.id } });
   await announceCycleDecision(cycle, req.user, false, reason);
+  await refreshReview(cycle.id, { bump: false, resolvedBy: req.user.username });
   await logAction(
     'REJECT_CYCLE',
     `Rejected ${cycle.name} (${cycle.branch}) and archived it${reason ? `: ${reason}` : ''}.`,
@@ -1371,20 +1349,7 @@ export const replaceInstructor = atomic(async (req, res, next) => {
         submittedById: req.user.id
       }
     });
-    const managers = await prisma.user.findMany({
-      where: { ...{ OR: [{ role: 'admin' }, { role: 'mod', branchScope: null }] }, isActive: true, isBanned: false },
-      select: { id: true }
-    });
-    if (managers.length)
-      await prisma.notification.createMany({
-        data: managers.map(user => ({
-          userId: user.id,
-          title: 'Instructor Replacement Request',
-          message: `${req.user.username} requested replacing ${old.instructor.name} with ${replacement.name} in ${course.name}.`,
-          type: 'ASSIGNMENT_REQUEST',
-          relatedId: pending.id
-        }))
-      });
+    await refreshReview(id);
     await logAction(
       'REPLACE_INSTRUCTOR_PENDING',
       `Requested replacing ${old.instructor.name} with ${replacement.name} in ${course.name}.`,

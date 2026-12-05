@@ -6,7 +6,7 @@ import { assertMoneyUnlocked } from '../utils/moneyLock.js';
 import { assertCyclesChangeable } from '../utils/cycleLock.js';
 import { assertOldOnline } from '../utils/oldOnline.js';
 
-const INSTRUCTOR_PATHS = ['/api/auth/', '/api/my/', '/api/users/profile', '/api/activity-events', '/api/branches'];
+const INSTRUCTOR_PATHS = ['/api/auth/', '/api/my/', '/api/users/profile', '/api/activity-events', '/api/branches', '/api/notifications'];
 
 export const protect = async (req, res, next) => {
   let token;

@@ -19,6 +19,7 @@ import { profileFields } from '../utils/studentProfile.js';
 import { appendPayment } from '../utils/paymentLedger.js';
 import { moneyMinor, numberValue } from '../utils/numbers.js';
 import { logAction } from '../utils/logger.js';
+import { announceCourse } from '../utils/courseReview.js';
 const previewKey = () =>
   createHmac('sha256', process.env.JWT_SECRET).update('aast-cycle-import-preview-v1').digest('hex');
 const fields = ['englishName', 'mobile', 'dateOfBirth', 'nationality', 'placeOfBirth'];
@@ -429,7 +430,8 @@ export const commitImport = atomic(
           });
         if (canSeePayroll(req.user)) await rememberTeaching({ cycleId: cycle.id, instructorId, hourlyRate: rate });
         else {
-          const pending = await prisma.pendingAssignment.create({
+          // The employee waits in the course review with the new cycle.
+          await prisma.pendingAssignment.create({
             data: {
               courseId: cycle.id,
               instructorId,
@@ -437,26 +439,6 @@ export const commitImport = atomic(
               type: 'ASSIGN'
             }
           });
-          const managers = await prisma.user.findMany({
-            where: {
-              OR: [{ role: 'admin' }, { role: 'mod', branchScope: null }],
-              isActive: true,
-              isBanned: false
-            },
-            select: {
-              id: true
-            }
-          });
-          if (managers.length)
-            await prisma.notification.createMany({
-              data: managers.map(m => ({
-                userId: m.id,
-                title: 'Imported cycle: instructor approval',
-                message: 'An instructor assignment requested during Excel import needs approval.',
-                type: 'ASSIGNMENT_REQUEST',
-                relatedId: pending.id
-              }))
-            });
         }
       }
       if (isFinished && instructorId && cycle.totalHours > 0) await savePayrollRecord(cycle.id);
@@ -465,7 +447,9 @@ export const commitImport = atomic(
         `Imported ${cycle.name} from ${claim.fileName}: ${rows.length} enrollments, ${created} new students. Import ${batch.id}. Status: ${isFinished ? 'finished automatically from end date' : 'active'}.`,
         req.user.username
       );
-      await requestCycleApproval(cycle, req.user);
+      // A branch mod's import waits in the course review; a manager's starts now and the branch is told.
+      await requestCycleApproval(cycle);
+      if (cycle.approvalStatus === 'APPROVED') await announceCourse(cycle.id, { except: [req.user.id] });
       res.status(201).json({
         cycleId: cycle.id,
         cycleName: cycle.name,

@@ -1,5 +1,6 @@
 import prisma from '../db/prisma.js';
 import { canSeePayroll } from './access.js';
+import { refreshReview } from './courseReview.js';
 
 // Cycles created by branch mods wait for the main mod (or an admin) to approve them. While pending, the branch mod
 // keeps working on it; once approved it is locked for branch mods; a rejected cycle is archived.
@@ -12,20 +13,10 @@ const managers = () =>
   prisma.user.findMany({ where: { isBanned: false, OR: [{ role: 'admin' }, { role: 'mod', branchScope: null }] } });
 const bold = (text, colour = 'emerald') => `<span class="font-bold text-${colour}-600">${text}</span>`;
 
-// Tells admins and the main mod a branch mod created a cycle that needs approval.
-export async function requestCycleApproval(cycle, user) {
+// A branch mod's new cycle waits in the course review (one notification per course for the main mod and admins).
+export async function requestCycleApproval(cycle) {
   if (cycle.approvalStatus !== 'PENDING') return;
-  const recipients = (await managers()).filter(m => m.id !== user.id);
-  if (!recipients.length) return;
-  await prisma.notification.createMany({
-    data: recipients.map(m => ({
-      userId: m.id,
-      title: 'New cycle to approve',
-      message: `${bold('@' + user.username, 'blue')} created ${bold(cycle.name)} in ${cycle.branch}. Approve it, edit it, or reject it.`,
-      type: 'CYCLE_REQUEST',
-      relatedId: cycle.id
-    }))
-  });
+  await refreshReview(cycle.id);
 }
 
 // Closes the managers' request notifications and tells the branch mod who created the cycle.

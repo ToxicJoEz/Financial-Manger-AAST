@@ -3,7 +3,10 @@ import { useNames } from '../context/NamesContext';
 import { fullName } from '../utils/people';
 import Guilloche from '../components/Guilloche';
 import AssignmentReviewDialog from '../components/AssignmentReviewDialog';
-import { RequestReviewContext } from '../context/RequestReviewContext';
+import { RequestReviewContext, CourseReviewContext } from '../context/RequestReviewContext';
+import CourseReviewDialog from '../components/CourseReviewDialog';
+import NotificationCard from '../components/NotificationCard';
+import '../styles/_notificationCard.scss';
 import { useContext, useState, useEffect, useRef } from 'react';
 import { NavLink, Link, useNavigate, useLocation, useOutlet } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
@@ -41,7 +44,19 @@ export default function DashboardLayout() {
   useEffect(() => {
     let alive = true;
     const fetchNotifications = () => {
-      axios.get('/notifications/history').then(({ data }) => { if (alive) { setNotifications(data.items); setUnreadTotal(data.unread); } }).catch(() => {});
+      // The dropdown shows only what still needs you: requests waiting for a decision, and unread answers and new
+      // courses. Everything else stays on the Notifications page.
+      Promise.all([axios.get('/notifications/history', { params: { status: 'PENDING' } }), axios.get('/notifications/history', { params: { unread: true } })])
+        .then(([waiting, unread]) => {
+          if (!alive) return;
+          const seen = new Set(), items = [];
+          for (const n of [...waiting.data.items, ...unread.data.items])
+            if (!seen.has(n.id) && (n.status === 'PENDING' || ['RESULT', 'NEW_COURSE'].includes(n.action) || !n.isResolved)) { seen.add(n.id); items.push(n); }
+          items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+          setNotifications(items);
+          setUnreadTotal(unread.data.unread);
+        })
+        .catch(() => {});
       axios.get('/attention').then(({ data }) => { if (alive) setAttention(data); }).catch(() => {});
     };
     fetchNotifications();
@@ -94,12 +109,15 @@ export default function DashboardLayout() {
       window.dispatchEvent(new Event('notifications-updated'));
     }
   };
+  const [courseReview, setCourseReview] = useState(null);
+  const openCourseReview = cycleId => { if (canSeePayroll(user)) { setShowNotifications(false); setCourseReview(cycleId); } };
   const openNotification = async n => {
     if (!n.isRead) {
       try { await axios.put(`/notifications/${n.id}/read`); setUnreadTotal(value => Math.max(0, value - 1)); setNotifications(prev => prev.map(item => item.id === n.id ? { ...item, isRead: true } : item)); }
       catch { toast.error('Could not mark notification as read'); }
     }
-    if (canSeePayroll(user) && n.status === 'PENDING' && n.request?.kind !== 'CYCLE') await openRequestReview(n.relatedId);
+    if (canSeePayroll(user) && n.action === 'REVIEW' && n.status === 'PENDING') openCourseReview(n.relatedId);
+    else if (canSeePayroll(user) && n.status === 'PENDING' && !['CYCLE', 'COURSE'].includes(n.request?.kind)) await openRequestReview(n.relatedId);
     else navigate('/courses/cycles', { state: { search: n.request?.course?.name || '' } });
     setShowNotifications(false);
   };
@@ -110,7 +128,7 @@ export default function DashboardLayout() {
     setSearch('');
   };
 
-  return <RequestReviewContext.Provider value={openRequestReview}><div className="workspace">
+  return <RequestReviewContext.Provider value={openRequestReview}><CourseReviewContext.Provider value={openCourseReview}><div className="workspace">
     <a className="skip-link" href="#main-content">Skip to content</a>
     {mobileOpen && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
     <aside ref={sidebarRef} className={`sidebar ${mobileOpen ? 'is-open' : ''}`} aria-label="Main navigation">
@@ -130,13 +148,13 @@ export default function DashboardLayout() {
         <form className="global-search" onSubmit={searchCourses}><Search size={17} /><input ref={searchRef} aria-label="Search workspace courses" placeholder="Find a cycle…" value={search} onChange={e => setSearch(e.target.value)} /><kbd>Ctrl K</kbd></form>
         <div className="topbar-right"><div className="notification-anchor" ref={notificationRef}>
           {<button className={`icon-button notification-trigger ${showNotifications ? 'selected' : ''}`} aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} aria-expanded={showNotifications} onClick={() => setShowNotifications(!showNotifications)}><Bell size={20} strokeWidth={1.8} />{unread > 0 && <span className="notification-count" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}</button>}
-          <AnimatePresence>{showNotifications && <MotionSurface key="notifications" exit={{ opacity: 0, y: -3 }} className="notification-panel" aria-label="Notifications"><div className="panel-heading"><h3>Your updates {unread > 0 && <span className="count-chip">{unread}</span>}</h3><button className="icon-button" aria-label="Close notifications" onClick={() => setShowNotifications(false)}><X size={17} /></button></div>{unread > 0 && <button className="text-button mark-read" onClick={async () => { try { await axios.put('/notifications/read-all'); setUnreadTotal(0); setNotifications(prev => prev.map(n => ({ ...n, isRead: true }))); } catch { toast.error('Could not update notifications'); } }}><Check size={15} />Mark all as read</button>}<div className="notification-list">{notifications.length ? notifications.slice(0, 5).map(n => <button key={n.id} className={`notification-item ${!n.isRead ? 'unread' : ''}`} onClick={() => openNotification(n)}><strong>{n.title}</strong><p>{withNames(plainText(n.message))}</p><small>{n.isResolved ? `Resolved by ${nameOf(n.resolvedBy)}` : new Date(n.createdAt).toLocaleDateString('en-GB', { year:'2-digit', day: '2-digit', month: '2-digit' })}</small></button>) : <div className="empty-state"><span className="empty-icon"><Bell size={28} /></span><h3>You're all caught up</h3><p>New assignment updates will land here.</p></div>}</div><Link className="notification-view-all" to="/notifications" onClick={() => setShowNotifications(false)}>View all notifications<ChevronRight size={16} /></Link></MotionSurface>}</AnimatePresence>
+          <AnimatePresence>{showNotifications && <MotionSurface key="notifications" exit={{ opacity: 0, y: -3 }} className="notification-panel" aria-label="Notifications"><div className="panel-heading"><h3>Your updates {unread > 0 && <span className="count-chip">{unread}</span>}</h3><button className="icon-button" aria-label="Close notifications" onClick={() => setShowNotifications(false)}><X size={17} /></button></div>{unread > 0 && <button className="text-button mark-read" onClick={async () => { try { await axios.put('/notifications/read-all'); setUnreadTotal(0); setNotifications(prev => prev.map(n => ({ ...n, isRead: true }))); } catch { toast.error('Could not update notifications'); } }}><Check size={15} />Mark all as read</button>}<div className="notification-list">{notifications.length ? notifications.slice(0, 5).map(n => <button key={n.id} className={`notification-item notif-item ${!n.isRead ? 'unread' : ''}`} onClick={() => openNotification(n)}><NotificationCard n={n} compact /></button>) : <div className="empty-state"><span className="empty-icon"><Bell size={28} /></span><h3>Nothing waiting for you</h3><p>Decided requests and older updates are on the Notifications page.</p></div>}</div><Link className="notification-view-all" to="/notifications" onClick={() => setShowNotifications(false)}>View all notifications<ChevronRight size={16} /></Link></MotionSurface>}</AnimatePresence>
         </div><Link className="top-avatar" to="/profile" aria-label="My profile">{initials(fullName(user))}</Link></div>
       </header>
       <main id="main-content" className="workspace-main"><MotionRegion transitionKey={location.pathname === '/finances' || location.pathname.startsWith('/finances/') ? '/finances' : location.pathname} className="page-transition">{outlet}</MotionRegion></main>
       <footer className="workspace-footer"><span><span className="footer-dot" />AAST Course Management</span><span>A little clarity. A better workday.</span></footer>
     </div>
-  </div><AnimatePresence>{reviewRequest && <AssignmentReviewDialog key={reviewRequest.id} request={reviewRequest} onClose={() => setReviewRequest(null)} />}</AnimatePresence></RequestReviewContext.Provider>;
+  </div><AnimatePresence>{reviewRequest && <AssignmentReviewDialog key={reviewRequest.id} request={reviewRequest} onClose={() => setReviewRequest(null)} />}</AnimatePresence><AnimatePresence>{courseReview && <CourseReviewDialog key={courseReview} cycleId={courseReview} onClose={() => setCourseReview(null)} />}</AnimatePresence></CourseReviewContext.Provider></RequestReviewContext.Provider>;
 }
 
 

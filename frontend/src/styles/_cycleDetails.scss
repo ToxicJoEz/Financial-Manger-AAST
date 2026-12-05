@@ -121,3 +121,6 @@
   .student-book-status { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 6px; color: var(--book-ink); background: var(--book-badge); font-size: 11px; font-weight: 700; line-height: 1.2; }
   .student-books-label small { color: var(--book-ink); opacity: .88; }
 }
+
+// The requester's own waiting request: change or withdraw it.
+.pending-request-own { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; .danger { color: #b74651; } }
