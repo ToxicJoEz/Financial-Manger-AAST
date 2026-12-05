@@ -28,8 +28,9 @@ export default function EmployeePicker({ value, onChange, options = [], placehol
   }, [open]);
   return <div className="employee-search-picker">
     <input ref={input} id={inputId} className="input-field" role="combobox" aria-label={id ? undefined : placeholder} aria-expanded={open} aria-controls={open ? `${inputId}-list` : undefined} aria-autocomplete="list" aria-activedescendant={open && matching[active] ? `${inputId}-${active}` : undefined} autoComplete="off" required={required} disabled={disabled} placeholder={placeholder} value={open ? query : selected?.label || ''}
-      onFocus={() => { setOpen(true); setQuery(''); setActive(0); }} onBlur={() => setOpen(false)}
-      onChange={e => { setQuery(e.target.value); setActive(0); if (value) onChange(''); }}
+      // Opens on a click or on typing, not when a window puts the cursor here on opening.
+      onMouseDown={() => { if (!open) { setOpen(true); setQuery(''); setActive(0); } }} onBlur={() => setOpen(false)}
+      onChange={e => { setQuery(open ? e.target.value : e.nativeEvent?.data || e.target.value.slice(-1)); setOpen(true); setActive(0); if (value) onChange(''); }}
       onKeyDown={e => {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); }
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setOpen(true); setActive(n => Math.max(0, Math.min(matching.length - 1, n + (e.key === 'ArrowDown' ? 1 : -1)))); }
