@@ -197,6 +197,35 @@ export const restorePending = atomic(async (req, res, next) => {
   }
 });
 
+// Deletes a waiting entry for good (added by mistake): gone from pending and from Dropped, as if it never happened.
+// The student stays. Money taken for it is deleted with it; once the main mod checked that money, only admins and
+// the main mod can delete it.
+export const deletePending = atomic(async (req, res, next) => {
+  try {
+    if (!isMod(req.user)) fail('Only mods can delete students from pending.', 403);
+    const pending = await prisma.pendingStudent.findUnique({ where: { id: req.params.id }, include: { payment: true, student: true, parentCourse: true } });
+    if (!pending || pending.status === 'PLACED') fail('This student is no longer pending.', 409);
+    assertBranch(req.user, pending.branch);
+    if (req.body?.confirm !== true) fail('Confirm the permanent deletion.');
+    const paid = pending.payment && pending.payment.status !== 'REFUNDED' ? pending.payment : null;
+    if (pending.payment) {
+      const check = await prisma.moneyCheck.findUnique({ where: { kind_recordId: { kind: 'PENDING', recordId: pending.payment.id } } });
+      if (check && !canSeePayroll(req.user)) fail('The main mod has already confirmed this money. Ask the main mod or an admin to delete it.', 403);
+      if (check) await prisma.moneyCheck.delete({ where: { id: check.id } });
+      await prisma.pendingPayment.delete({ where: { id: pending.payment.id } });
+    }
+    await prisma.pendingStudent.delete({ where: { id: pending.id } });
+    await logAction(
+      'DELETE_PENDING_STUDENT',
+      `Permanently deleted ${pending.student.name}'s waiting entry for ${pending.parentCourse.name}${pending.level != null ? ' ' + pending.level : ''} (${pending.branch})${paid ? `; its ${Number(paid.amountMinor) / 100} EGP payment was deleted too` : ''}. The student record stays.`,
+      req.user.username
+    );
+    res.json({ message: `${pending.student.name}'s waiting entry was deleted.` });
+  } catch (error) {
+    send(res, error, next);
+  }
+});
+
 // Tested students: dropped from "Pending after a test" (the test itself stays), and restored.
 export const dropTest = atomic(async (req, res, next) => {
   try {

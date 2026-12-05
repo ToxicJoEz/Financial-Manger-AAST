@@ -145,6 +145,19 @@ try {
   ok(await req(`/pending/${f}/pay`, 'POST', { amount: 300, paymentMethod: 'CARD' }, fouad));
   assert.equal(Math.round(((await income()).waitingHeld - (before.waitingHeld || 0)) * 100) / 100, 300);
 
+  // Deleted by mistake: gone for good with its money, the student stays; branch mods cannot delete checked money.
+  const g = ok(await wait('demo-student-2', { plan: 'PAID', amount: 200 })).id;
+  assert.equal((await req('/pending/' + g, 'DELETE', {}, fouad)).status, 400, 'must confirm');
+  const gPay = (await checks()).find(i => i.kind === 'PENDING' && i.amount === 200);
+  ok(await req('/finances/checks', 'POST', { branch: 'FOUAD', items: [{ kind: 'PENDING', id: gPay.id }] }, main));
+  assert.equal((await req('/pending/' + g, 'DELETE', { confirm: true }, fouad)).status, 403);
+  const heldBefore = (await income()).waitingHeld;
+  ok(await req('/pending/' + g, 'DELETE', { confirm: true }, main));
+  assert.equal(await prisma.pendingStudent.count({ where: { id: g } }), 0);
+  assert(!(await checks()).some(i => i.id === gPay.id));
+  assert.equal(Math.round((heldBefore - (await income()).waitingHeld) * 100) / 100, 200);
+  assert(await prisma.student.findUnique({ where: { id: 'demo-student-2' } }), 'the student stays');
+
   const logs = JSON.stringify(await prisma.systemLog.findMany());
   for (const text of ['paid 800 EGP', 'KET 2 (FOUAD)', '500 EGP kept', '5 pending students placed']) assert(logs.includes(text), text);
   console.log('PASS: pending students wait, are dropped or placed; money while waiting is counted once, when the course starts');

@@ -82,3 +82,18 @@ label.next-level-note { display: grid; gap: 6px; }
 .student-cycle-foot { display: flex; justify-content: flex-end; padding: 10px 16px; border-top: 1px solid #edf0f6; background: #f8faff;
   .btn-secondary { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
 }
+
+// Remove: Drop (restorable) or Delete permanently (clearly marked).
+.pending-remove-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  button { display: grid; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid #dde4f0; border-radius: 12px; background: #fff; font: inherit; cursor: pointer; transition: border-color .2s, background .2s;
+    strong { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: #22345a; } span { font-size: 12px; color: #6b7c96; }
+    &.active { border-color: #4966af; background: #f2f5fd; }
+    &.is-danger strong { color: #b23243; }
+    &.is-danger.active { border-color: #d64b5c; background: #fff3f5; }
+  }
+}
+.pending-delete-warning { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid #f0b8c2; border-radius: 12px; background: #fff1f3; color: #8f1f30;
+  > svg { flex-shrink: 0; margin-top: 2px; } strong { font-size: 14.5px; } p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: #9a3445; }
+}
+.pending-sure { display: flex !important; align-items: center; gap: 8px; font-weight: 650; color: #8f1f30 !important; }
+@media (max-width: 600px) { .pending-remove-choice { grid-template-columns: 1fr; } }

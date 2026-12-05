@@ -128,6 +128,7 @@ const ROUTE_ACTIONS = [
   ['POST', 'pending/:id/pay', 'PENDING_PAYMENT', 'Record a payment while waiting'],
   ['POST', 'pending/:id/drop', 'DROP_PENDING_STUDENT', 'Drop a pending student'],
   ['POST', 'pending/:id/restore', 'RESTORE_PENDING_STUDENT', 'Restore a pending student'],
+  ['DELETE', 'pending/:id', 'DELETE_PENDING_STUDENT', 'Delete a pending student permanently'],
   ['POST', 'finances/checks', 'MARK_MONEY_CHECKED', 'Mark money as checked'],
   ['POST', 'finances/checks/uncheck', 'UNMARK_MONEY_CHECKED', 'Undo money check'],
   ['POST', 'finances/batches', 'START_PAYMENT_BATCH', 'Start employee payment batch'],
