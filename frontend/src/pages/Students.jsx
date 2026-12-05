@@ -15,6 +15,7 @@ import { Plus, Edit2, Trash2, Search, Phone, GraduationCap, X, Check, AlertTrian
 import { toast } from 'react-hot-toast';
 import Dialog from '../components/Dialog';
 import { PageHeading, initials } from '../components/WorkspaceUI';
+import { CalmRegion } from '../components/WorkspaceMotion';
 export default function Students() {
   const { user } = useContext(AuthContext);
   const manager = ['admin', 'mod'].includes(user.role);
@@ -208,7 +209,8 @@ export default function Students() {
       </PageHeading>
 
             <div className="section-tabs"><button className={!archivedView && !pendingView?'active':''} onClick={()=>{setArchivedView(false);setPendingView(false);}}>Active students</button><button className={pendingView?'active':''} onClick={()=>{setPendingView(true);setArchivedView(false);}}>Pending students</button>{manager&&<button className={archivedView && !pendingView?'active':''} onClick={()=>{setArchivedView(true);setPendingView(false);}}>Archived students</button>}</div>
-      {pendingView ? <PendingStudents user={user} /> : <>
+      {/* Active, Pending and Archived cross-fade into each other. */}
+      <CalmRegion transitionKey={pendingView ? 'pending' : archivedView ? 'archived' : 'active'}>{pendingView ? <PendingStudents user={user} /> : <>
       <div className="students-toolbar">
         <div className="students-search">
           <Search size={16} />
@@ -331,7 +333,7 @@ export default function Students() {
             </div>
           </div>}
         </div>}
-      </>}
+      </>}</CalmRegion>
 
       <AnimatePresence>{viewingStudent && <StudentDetailsDialog studentId={viewingStudent.id} onClose={()=>setViewingStudent(null)} />}</AnimatePresence>
       <AnimatePresence>{waitingStudent && <WaitingListDialog key="wait" student={waitingStudent} canPay={manager} onClose={() => setWaitingStudent(null)} />}</AnimatePresence>
